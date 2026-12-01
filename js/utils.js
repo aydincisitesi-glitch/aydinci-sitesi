@@ -106,34 +106,76 @@ window.Utils = (function () {
     }, 3200);
   }
 
-  function compressImage(file) {
+  const STAFF_PERMS = [
+    { key: 'odeme_isle',      label: 'Ödeme İşle & Onayla',             desc: 'Tahsilat kaydı girer, sakin dekontlarını onaylar ve ntfy hatırlatma yollar.' },
+    { key: 'odeme_sil',       label: 'Hatalı Ödeme Silme',              desc: 'Onaylı/bekleyen ödeme kayıtlarını silebilir (kritik yetki).' },
+    { key: 'tahakkuk_fatura', label: 'Fatura, Aidat & Demirbaş (÷51)',  desc: 'Dönem kalemi böler, ortak fatura (PDF/Foto) ve banka ekstresi yükler.' },
+    { key: 'telefon_daire',   label: '52 Daire, Telefon & Linkler',     desc: 'Sakin/malik telefon rehberini düzenler, giriş linki ve PIN yeniler.' },
+    { key: 'wp_yazdir',       label: 'Bina WhatsApp Grubu & A4 Çıktı',  desc: 'Ortak grup mesajı, sıralı hatırlatma, şablon ve A4/QR çıktı alır.' },
+    { key: 'pano_duyuru',     label: 'Duyuru, Teşekkür & Taziye',       desc: 'Bina panosunda duyuru, gönüllü teşekkür, taziye ve kutlama yayınlar.' },
+    { key: 'ariza_takip',     label: 'Arıza & Şikayet Takibi',          desc: 'Sakin arızalarını görür, yanıt yazar ve çözüldü olarak işaretler.' },
+    { key: 'plan_anket',      label: 'Planlar, Anket & Karar Defteri',  desc: 'Planlanan işler, oylamalar ve karar defteri PDF/belgelerini yönetir.' },
+    { key: 'kurulum_tema',    label: 'Kurulum Logu, Tema & Ayarlar',    desc: 'Kurulum logunu, tema/logo, bina ayarlarını ve tam arşivi yönetir.' }
+  ];
+
+  function prepareUploadFile(file, opts) {
     return new Promise(function (resolve, reject) {
       if (!file) return resolve('');
+      const nameLower = String(file.name || '').toLowerCase();
+      const isPdf = file.type === 'application/pdf' || nameLower.endsWith('.pdf');
+      const keepPng = Boolean(opts && opts.keepPng) && (file.type === 'image/png' || nameLower.endsWith('.png'));
+
+      if (isPdf) {
+        if (file.size > 4 * 1024 * 1024) return reject(new Error('PDF dosyası en fazla 4 MB olabilir.'));
+        const reader = new FileReader();
+        reader.onload = function (ev) { resolve(ev.target.result); };
+        reader.onerror = function () { reject(new Error('PDF dosyası okunamadı.')); };
+        reader.readAsDataURL(file);
+        return;
+      }
+
+      if (!String(file.type || '').startsWith('image/') && !/\.(jpg|jpeg|png|webp|gif)$/i.test(nameLower)) {
+        return reject(new Error('Yalnızca PDF, JPG, JPEG, PNG veya WEBP dosyası yükleyebilirsiniz.'));
+      }
+
       const reader = new FileReader();
       reader.onload = function (ev) {
         const img = new Image();
         img.onload = function () {
           const maxW = (window.APP_CONFIG && window.APP_CONFIG.IMAGE_MAX_WIDTH) || 1280;
-          const quality = (window.APP_CONFIG && window.APP_CONFIG.IMAGE_QUALITY) || 0.72;
-          let w = img.width;
-          let h = img.height;
-          if (w > maxW) {
-            h = Math.round((h * maxW) / w);
-            w = maxW;
-          }
+          const quality = (window.APP_CONFIG && window.APP_CONFIG.IMAGE_QUALITY) || 0.75;
+          let w = img.width, h = img.height;
+          if (w > maxW) { h = Math.round((h * maxW) / w); w = maxW; }
           const canvas = document.createElement('canvas');
-          canvas.width = w;
-          canvas.height = h;
-          const ctx = canvas.getContext('2d');
-          ctx.drawImage(img, 0, 0, w, h);
-          resolve(canvas.toDataURL('image/jpeg', quality));
+          canvas.width = w; canvas.height = h;
+          canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+          resolve(keepPng ? canvas.toDataURL('image/png') : canvas.toDataURL('image/jpeg', quality));
         };
-        img.onerror = function () { reject(new Error('Görsel okunamadı.')); };
+        img.onerror = function () { reject(new Error('Görsel dosyası okunamadı.')); };
         img.src = ev.target.result;
       };
       reader.onerror = function () { reject(new Error('Dosya okunamadı.')); };
       reader.readAsDataURL(file);
     });
+  }
+
+  function compressImage(file, opts) { return prepareUploadFile(file, opts); }
+
+  function isPdfUrl(url) {
+    const u = String(url || '').toLowerCase();
+    return u.startsWith('data:application/pdf') || u.endsWith('.pdf') || u.indexOf('drive.google.com/file/d/') !== -1;
+  }
+
+  function isInAppBrowser() {
+    const ua = navigator.userAgent || '';
+    if (/WhatsApp|FBAN|FBAV|Instagram|Line\/|Snapchat|MicroMessenger/i.test(ua)) return true;
+    if (/iPhone|iPad|iPod/i.test(ua) && /AppleWebKit/i.test(ua) && !/Safari/i.test(ua) && !window.navigator.standalone) return true;
+    return false;
+  }
+
+  function isIosSafari() {
+    const ua = navigator.userAgent || '';
+    return /iPhone|iPad|iPod/i.test(ua) && /Safari/i.test(ua) && !/CriOS|FxiOS|EdgiOS|OPiOS/i.test(ua);
   }
 
   function getBaseUrl() {
@@ -197,17 +239,25 @@ window.Utils = (function () {
         '  <button class="btn-icon" onclick="document.getElementById(\'image-preview-modal\').classList.remove(\'open\')">✕</button></div>' +
         '  <div class="modal-body text-center">' +
         '    <img id="img-modal-src" src="" alt="Belge" style="max-width:100%;max-height:70vh;border-radius:8px;">' +
-        '    <div style="margin-top:12px;"><a id="img-modal-link" href="" target="_blank" rel="noopener" class="btn btn-outline btn-sm">Yeni Sekmede Aç</a></div>' +
+        '    <iframe id="pdf-modal-src" src="" style="display:none;width:100%;height:70vh;border:1px solid var(--border);border-radius:8px;background:#fff;" title="PDF Belge"></iframe>' +
+        '    <div style="margin-top:12px;"><a id="img-modal-link" href="" target="_blank" rel="noopener" class="btn btn-outline btn-sm">Yeni Sekmede Aç / İndir</a></div>' +
         '  </div>' +
         '</div>';
-      modal.addEventListener('click', function (e) {
-        if (e.target === modal) modal.classList.remove('open');
-      });
+      modal.addEventListener('click', function (e) { if (e.target === modal) modal.classList.remove('open'); });
       document.body.appendChild(modal);
     }
+    const imgEl = document.getElementById('img-modal-src');
+    const pdfEl = document.getElementById('pdf-modal-src');
+    const linkEl = document.getElementById('img-modal-link');
     document.getElementById('img-modal-title').textContent = title || 'Belge / Fatura';
-    document.getElementById('img-modal-src').src = url;
-    document.getElementById('img-modal-link').href = url;
+    if (isPdfUrl(url)) {
+      imgEl.style.display = 'none'; imgEl.src = '';
+      pdfEl.style.display = 'block'; pdfEl.src = url;
+    } else {
+      pdfEl.style.display = 'none'; pdfEl.src = '';
+      imgEl.style.display = 'block'; imgEl.src = url;
+    }
+    linkEl.href = String(url).replace('/preview', '/view');
     modal.classList.add('open');
   }
 
@@ -236,7 +286,13 @@ window.Utils = (function () {
     bell:     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 006 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 01-3.46 0"/></svg>',
     calendar: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>',
     phoneApp: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>',
-    palette:  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="13.5" cy="6.5" r=".5"/><circle cx="17.5" cy="10.5" r=".5"/><circle cx="8.5" cy="7.5" r=".5"/><circle cx="6.5" cy="12.5" r=".5"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 011.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/></svg>'
+    palette:  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="13.5" cy="6.5" r=".5"/><circle cx="17.5" cy="10.5" r=".5"/><circle cx="8.5" cy="7.5" r=".5"/><circle cx="6.5" cy="12.5" r=".5"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 011.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/></svg>',
+    upload:   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>',
+    sliders:  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>',
+    chat:     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 01-.9 3.8 8.5 8.5 0 01-7.6 4.7 8.38 8.38 0 01-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 01-.9-3.8 8.5 8.5 0 014.7-7.6 8.38 8.38 0 013.8-.9h.5a8.48 8.48 0 018 8v.5z"/></svg>',
+    warning:  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>',
+    download: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>',
+    plusSq:   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>'
   };
 
   function icon(name, cls) {
@@ -394,7 +450,107 @@ window.Utils = (function () {
     return 'tel:' + digits;
   }
 
+
+  const CHARGE_TYPES = [
+    { value: 'Aidat',             label: 'Aidat (Aylık Sabit)',         defaultGiderTipi: 'İşletme (Kiracı/Sakin)', defaultMode: 'daire_basi' },
+    { value: 'Doğalgaz Faturası', label: 'Doğalgaz Faturası',           defaultGiderTipi: 'İşletme (Kiracı/Sakin)', defaultMode: 'toplam' },
+    { value: 'Elektrik Faturası', label: 'Elektrik Faturası (Ortak)',   defaultGiderTipi: 'İşletme (Kiracı/Sakin)', defaultMode: 'toplam' },
+    { value: 'Su Faturası',       label: 'Su Faturası (Ortak)',         defaultGiderTipi: 'İşletme (Kiracı/Sakin)', defaultMode: 'toplam' },
+    { value: 'Demirbaş',          label: 'Demirbaş / Büyük Onarım',     defaultGiderTipi: 'Demirbaş (Ev Sahibi)',   defaultMode: 'toplam' },
+    { value: 'Diğer',             label: 'Diğer (Özel Kalem)',          defaultGiderTipi: 'İşletme (Kiracı/Sakin)', defaultMode: 'toplam' }
+  ];
+
+  const DEFAULT_WA_LEGAL_NOTE =
+    'Yasal Bilgilendirme: 634 sayılı Kat Mülkiyeti Kanunu m. 20 uyarınca son ödeme tarihini geçen ortak gider, aidat, fatura ve demirbaş borçları için aylık %5 gecikme tazminatı uygulanması ve yönetimce belirlenen süre (3 dönem) sonunda yasal icra takibi başlatılması hakkı saklıdır.';
+
+  const DEFAULT_WA_GROUP_TEMPLATE =
+    '*{SITE_ADI} — {DONEM} Ödeme ve Bilgilendirme*\n' +
+    'Tarih: {TARIH}\n\n' +
+    '*Dönem Kalemleri (51 Daireye Bölünmüş):*\n' +
+    '{KALEMLER}\n' +
+    '*Daire Başı Toplam:* {DAIRE_BASI_TOPLAM}\n' +
+    '*Son Ödeme Tarihi:* {SON_ODEME_TARIHI}\n\n' +
+    '*Bina Özeti:*\n' +
+    '- Güncel Kasa: {TOPLAM_KASA}\n' +
+    '- Ödeme Yapan Daire: {ODEYEN_SAYISI} / {TOPLAM_DAIRE}\n\n' +
+    '*Banka Ödeme Bilgileri:*\n' +
+    'IBAN: {IBAN}\n' +
+    'Alıcı: {HESAP_SAHIBI} ({BANKA_ADI})\n\n' +
+    'Tüm fatura belgeleri ve kendi daire hesabınız için:\n' +
+    '{SITE_LINK}\n\n' +
+    '_{HUKUKI_NOT}_';
+
+  const DEFAULT_WA_PERSONAL_TEMPLATE =
+    'Sayın {SAKIN_ADI} (Daire {DAIRE_NO}),\n' +
+    'Tarih: {TARIH}\n\n' +
+    '*{SITE_ADI} — {DONEM} Daire Hesap Hatırlatması*\n' +
+    '{KALEMLER}\n' +
+    '- Toplam Kalan Borcunuz: *{KALAN_BORC}*\n' +
+    '- Günü Geçen Eksik Tutar: *{GECIKEN_BORC}* ({GECIKEN_DONEM_SAYISI} dönem)\n' +
+    '- Son Ödeme Tarihi: {SON_ODEME_TARIHI}\n\n' +
+    '*Banka Bilgileri:*\n' +
+    'IBAN: {IBAN}\n' +
+    'Alıcı: {HESAP_SAHIBI}\n\n' +
+    'Şifresiz kişisel daire sayfanız:\n' +
+    '{KISISEL_LINK}\n' +
+    '(Yedek PIN: {PIN})\n\n' +
+    'Ödemenizi yaptıysanız lütfen bu mesajı dikkate almayınız.\n\n' +
+    '_{HUKUKI_NOT}_';
+
+  function splitPerFlatCeil(totalAmount, flatCount) {
+    const count = Math.max(1, Number(flatCount || 51));
+    const total = Math.max(0, Number(totalAmount || 0));
+    if (total <= 0) return { total: 0, count: count, exact: 0, perFlat: 0 };
+    const exact = total / count;
+    const perFlat = Math.ceil(exact);
+    return { total: total, count: count, exact: exact, perFlat: perFlat };
+  }
+
+  function formatDateTR(isoStr) {
+    if (!isoStr || !/^\d{4}-\d{2}-\d{2}/.test(String(isoStr))) return String(isoStr || '');
+    const p = String(isoStr).slice(0, 10).split('-');
+    return p[2] + '.' + p[1] + '.' + p[0];
+  }
+
+  function buildPeriodBreakdownLines(periodObj) {
+    if (!periodObj) return '- Henüz dönem kalemi tanımlanmamış.';
+    if (Array.isArray(periodObj.kalemler) && periodObj.kalemler.length > 0) {
+      return periodObj.kalemler.map(function (k) {
+        return '- ' + k.kalem_turu + ': ' + formatTL(k.daire_basi_tutar) + (k.aciklama ? ' (' + k.aciklama + ')' : '');
+      }).join('\n');
+    }
+    const lines = [];
+    if (Number(periodObj.aidat_tutari || 0) > 0) lines.push('- Aidat: ' + formatTL(periodObj.aidat_tutari));
+    if (Number(periodObj.isinma_tutari || 0) > 0) lines.push('- Ortak Faturalar / Isınma: ' + formatTL(periodObj.isinma_tutari));
+    if (Number(periodObj.demirbas_tutari || 0) > 0) {
+      lines.push('- Demirbaş / Ek Gider: ' + formatTL(periodObj.demirbas_tutari) + (periodObj.demirbas_aciklama ? ' (' + periodObj.demirbas_aciklama + ')' : ''));
+    }
+    return lines.length ? lines.join('\n') : '- Henüz kalem girilmemiş.';
+  }
+
+  function renderMessageTemplate(template, vars) {
+    let out = String(template || '');
+    Object.keys(vars || {}).forEach(function (k) {
+      const val = vars[k] == null ? '' : String(vars[k]);
+      out = out.split('{' + k + '}').join(val);
+    });
+    return out;
+  }
+
   return {
+    STAFF_PERMS,
+    CHARGE_TYPES,
+    prepareUploadFile,
+    isPdfUrl,
+    isInAppBrowser,
+    isIosSafari,
+    DEFAULT_WA_LEGAL_NOTE,
+    DEFAULT_WA_GROUP_TEMPLATE,
+    DEFAULT_WA_PERSONAL_TEMPLATE,
+    splitPerFlatCeil,
+    formatDateTR,
+    buildPeriodBreakdownLines,
+    renderMessageTemplate,
     icon,
     formatPhone,
     telHref,

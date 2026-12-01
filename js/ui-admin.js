@@ -1,5 +1,31 @@
 window.UiAdmin = (function () {
 
+  function hasPerm(dash, key) {
+    if (!dash || !dash.staff) return false;
+    const role = dash.staff.rol;
+    if (role === 'sahip') return true;
+    if (role === 'denetci') return false;
+    const perms = dash.staff.yetkiler || {};
+    return Boolean(perms[key]);
+  }
+
+  function renderFileDropzone(inputName, labelText, idPrefix) {
+    const inpId = idPrefix + '-file-inp';
+    const prevId = idPrefix + '-file-prev';
+    return (
+      '<div class="form-group">' +
+      '  <label>' + Utils.escapeHtml(labelText) + '</label>' +
+      '  <label class="file-dropzone" for="' + inpId + '">' +
+      '    <input id="' + inpId + '" name="' + inputName + '" type="file" accept=".pdf,application/pdf,image/jpeg,image/png,image/webp,image/*" class="file-dropzone-input" onchange="App.onFileInputPreview(this, \'' + prevId + '\')">' +
+      '    <span class="file-dz-ico">' + Utils.icon('upload', 'ico-sm') + '</span>' +
+      '    <div class="file-dz-text"><strong>Dosya Seç (PDF, JPG, JPEG, PNG, WEBP)</strong><span class="muted small-txt">Fotoğraflar otomatik küçültülür · PDF en fazla 4 MB</span></div>' +
+      '  </label>' +
+      '  <div id="' + prevId + '" class="file-preview-pill hidden"></div>' +
+      '</div>'
+    );
+  }
+
+
   function computeAdminOverdueSummary(dash) {
     const st = dash.settings || {};
     const defDue = Number(st.SON_ODEME_GUNU || 15);
@@ -44,6 +70,84 @@ window.UiAdmin = (function () {
       atThresholdCount: list.filter(function (x) { return x.atThreshold; }).length
     };
   }
+
+  function buildAutoGroupWaMessage(dash, pub, selectedDonem) {
+    const st = dash.settings || {};
+    const s = (pub && pub.summary) || {};
+    const donem = selectedDonem || (pub && pub.activeDonem) || ((dash.periods && dash.periods[0] && dash.periods[0].donem) || Utils.currentMonthKey());
+    const perObj = (dash.periods || []).find(function (p) { return p.donem === donem; }) || null;
+    const dueDay = (perObj && perObj.son_odeme_gunu) || st.SON_ODEME_GUNU || '15';
+    const dueIso = Utils.buildDueDate(donem, dueDay);
+    const totalApt = perObj
+      ? (Number(perObj.aidat_tutari || 0) + Number(perObj.isinma_tutari || 0) + Number(perObj.demirbas_tutari || 0))
+      : 0;
+    const nonExempt = (dash.apartments || []).filter(function (d) { return !d.muaf; });
+    let paidCount = 0;
+    nonExempt.forEach(function (d) {
+      const paid = (d.donem_odemeleri && d.donem_odemeleri[donem]) || 0;
+      if (totalApt > 0 && paid >= totalApt) paidCount++;
+    });
+
+    const tpl = (st.WA_ORTAK_SABLON && String(st.WA_ORTAK_SABLON).trim()) ? st.WA_ORTAK_SABLON : Utils.DEFAULT_WA_GROUP_TEMPLATE;
+    const legal = (st.WA_HUKUKI_NOT && String(st.WA_HUKUKI_NOT).trim()) ? st.WA_HUKUKI_NOT : Utils.DEFAULT_WA_LEGAL_NOTE;
+
+    return Utils.renderMessageTemplate(tpl, {
+      SITE_ADI: st.SITE_ADI || 'Aydıncı Sitesi',
+      DONEM: Utils.formatPeriod(donem),
+      TARIH: Utils.formatDateTR(Utils.todayStr()),
+      SON_ODEME_TARIHI: Utils.formatDateTR(dueIso),
+      KALEMLER: Utils.buildPeriodBreakdownLines(perObj),
+      DAIRE_BASI_TOPLAM: Utils.formatTL(totalApt),
+      TOPLAM_KASA: Utils.formatTL(s.guncel_kasa || 0),
+      ODEYEN_SAYISI: String(paidCount),
+      TOPLAM_DAIRE: String(nonExempt.length || 51),
+      IBAN: st.IBAN || '',
+      HESAP_SAHIBI: st.HESAP_SAHIBI || '',
+      BANKA_ADI: st.BANKA_ADI || '',
+      SITE_LINK: st.PWA_URL || Utils.getBaseUrl(),
+      HUKUKI_NOT: legal
+    });
+  }
+
+  function buildAutoPersonalWaMessage(dash, aptObj, selectedDonem) {
+    const st = dash.settings || {};
+    const baseUrl = st.PWA_URL || Utils.getBaseUrl();
+    const donem = selectedDonem || ((dash.periods && dash.periods[0] && dash.periods[0].donem) || Utils.currentMonthKey());
+    const perObj = (dash.periods || []).find(function (p) { return p.donem === donem; }) || null;
+    const dueDay = (perObj && perObj.son_odeme_gunu) || st.SON_ODEME_GUNU || '15';
+    const dueIso = Utils.buildDueDate(donem, dueDay);
+    const totalApt = perObj
+      ? (Number(perObj.aidat_tutari || 0) + Number(perObj.isinma_tutari || 0) + Number(perObj.demirbas_tutari || 0))
+      : 0;
+
+    const ov = computeAdminOverdueSummary(dash);
+    const ovRec = ov.list.find(function (x) { return Number(x.daire_no) === Number(aptObj.daire_no); });
+    const magicLink = baseUrl.replace(/\/$/, '') + '?t=' + encodeURIComponent(aptObj.token || '');
+
+    const tpl = (st.WA_KISISEL_SABLON && String(st.WA_KISISEL_SABLON).trim()) ? st.WA_KISISEL_SABLON : Utils.DEFAULT_WA_PERSONAL_TEMPLATE;
+    const legal = (st.WA_HUKUKI_NOT && String(st.WA_HUKUKI_NOT).trim()) ? st.WA_HUKUKI_NOT : Utils.DEFAULT_WA_LEGAL_NOTE;
+
+    return Utils.renderMessageTemplate(tpl, {
+      SITE_ADI: st.SITE_ADI || 'Aydıncı Sitesi',
+      SAKIN_ADI: aptObj.sakin_adi || ('Daire ' + aptObj.daire_no),
+      DAIRE_NO: String(aptObj.daire_no),
+      DONEM: Utils.formatPeriod(donem),
+      TARIH: Utils.formatDateTR(Utils.todayStr()),
+      SON_ODEME_TARIHI: Utils.formatDateTR(dueIso),
+      KALEMLER: Utils.buildPeriodBreakdownLines(perObj),
+      DAIRE_BASI_TOPLAM: Utils.formatTL(totalApt),
+      KALAN_BORC: Utils.formatTL(aptObj.kalan_borc || 0),
+      GECIKEN_BORC: Utils.formatTL(ovRec ? ovRec.overdueSum : 0),
+      GECIKEN_DONEM_SAYISI: String(ovRec ? ovRec.overdueMonths : 0),
+      IBAN: st.IBAN || '',
+      HESAP_SAHIBI: st.HESAP_SAHIBI || '',
+      BANKA_ADI: st.BANKA_ADI || '',
+      KISISEL_LINK: magicLink,
+      PIN: String(aptObj.pin || ''),
+      HUKUKI_NOT: legal
+    });
+  }
+
 
   function renderStaffLogin() {
     return (
@@ -92,20 +196,27 @@ window.UiAdmin = (function () {
   function renderAdminDashboard(dash, pub) {
     if (!dash || !dash.staff) return renderStaffLogin();
     const role = dash.staff.rol;
+    const isOwner = role === 'sahip';
+    const isAuditor = role === 'denetci';
     const roleLabels = { sahip: 'Sistem Sahibi', yonetici: 'Bina Yöneticisi', denetci: 'Denetçi (Salt Okunur)', gorevli: 'Bina Görevlisi' };
 
-    // Görevli yalnızca arıza/şikayet ekranını görür
-    if (role === 'gorevli') {
-      const ntfyTop = dash.ntfy_yonetim_topic || '';
+    const openComplaints = (dash.complaints || []).filter(function (c) { return c.durum !== 'cozuldu'; }).length;
+    const pendingPays = (dash.payments || []).filter(function (o) { return o.durum === 'onay_bekliyor'; }).length;
+    const ov = computeAdminOverdueSummary(dash);
+
+    // Görevli yalnızca arıza yetkisine sahipse doğrudan sade görevli ekranı açılır
+    const enabledKeys = (Utils.STAFF_PERMS || []).filter(function (pm) { return hasPerm(dash, pm.key); }).map(function (pm) { return pm.key; });
+    if (role === 'gorevli' && enabledKeys.length === 1 && enabledKeys[0] === 'ariza_takip') {
+      const ntfyTop = dash.ntfy_yonetim_topic || (dash.settings && dash.settings.NTFY_YONETIM_TOPIC) || '';
       return (
-        UiPublic.renderBackBar('Görevli Arıza Takip Paneli', 'Sakinlerin bildirdiği arızaları burada görüp "Çözüldü" olarak işaretleyebilirsiniz.') +
+        UiPublic.renderBackBar('Görevli Arıza Takip Paneli', 'Sakinlerin bildirdiği arızaları burada görüp yanıtlayabilir ve "Çözüldü" olarak işaretleyebilirsiniz.') +
         '<div class="toolbar-row">' +
-        '  <div class="muted small-txt">Görevli: <strong>' + Utils.escapeHtml(dash.staff.ad_soyad) + '</strong></div>' +
+        '  <div class="muted small-txt">Görevli: <strong>' + Utils.escapeHtml(dash.staff.ad_soyad) + '</strong> · Açık Arıza: <strong>' + openComplaints + '</strong></div>' +
         '  <button class="btn btn-outline btn-sm" onclick="App.logoutStaff()">Çıkış Yap</button>' +
         '</div>' +
         (ntfyTop ? (
           '<div class="iban-bar-card" style="margin-bottom:16px;">' +
-          '  <div><strong>Anlık Arıza Bildirimi (ntfy)</strong><div class="muted small-txt">Sakin arıza bildirdiğinde telefonunuza anında bildirim düşmesi için 1 kez abone olun.</div></div>' +
+          '  <div><strong>Anlık Arıza Bildirimi (ntfy)</strong><div class="muted small-txt">Sakin arıza bildirdiğinde telefonunuza anında bildirim düşmesi için 1 kez bağlayın.</div></div>' +
           '  <a class="btn btn-accent btn-sm" href="ntfy://ntfy.sh/' + Utils.escapeHtml(encodeURIComponent(ntfyTop)) + '">Tek Tıkla Abone Ol</a>' +
           '</div>'
         ) : '') +
@@ -113,66 +224,181 @@ window.UiAdmin = (function () {
       );
     }
 
-    const subTab = App.state.adminSubTab || (role === 'denetci' ? 'daireler' : 'tahsilat');
-    const tabs = [];
-    if (role !== 'denetci') tabs.push({ id: 'tahsilat', label: 'Ödeme & Tahakkuk', hint: 'Sakinlerden gelen ödemeleri onaylayın, elden/havale ödeme girin veya yeni ayın aidat/ısınma tutarını belirleyin.' });
-    tabs.push({ id: 'daireler', label: '52 Daire, Telefon & Linkler', hint: 'Sakin ve ev sahiplerinin telefon numaralarını tek tek veya toplu kaydedin; borç takibi yapın, tek dokunuşla arayın veya WhatsApp giriş linki gönderin.' });
-    if (role !== 'denetci') tabs.push({ id: 'giderler', label: 'Faturalar & Ekstre', hint: 'Bina adına gelen doğalgaz, elektrik, asansör faturalarını ve ay sonu banka ekstresini ekleyin.' });
-    if (role !== 'denetci') tabs.push({ id: 'pano_yonet', label: 'Duyuru & Teşekkür', hint: 'Gönüllü teşekkürleri, genel duyurular ile taziye, düğün ve geçmiş olsun ilanlarını yayınlayın, sabitleyin veya WhatsApp\'a kopyalayın.' });
-    if (role !== 'denetci') tabs.push({ id: 'planlar', label: 'Plan / Anket / Karar', hint: 'Yapılacak işleri, maliyet tekliflerini, bina anketlerini ve karar defteri belgelerini ekleyin.' });
-    tabs.push({ id: 'arizalar', label: 'Arızalar (' + (dash.complaints || []).filter(function (c) { return c.durum !== 'cozuldu'; }).length + ')', hint: 'Sakinlerin gönderdiği arıza ve şikayetleri inceleyip yanıtlayın.' });
-    if (role !== 'denetci') tabs.push({ id: 'duyuru_cikti', label: 'WhatsApp & A4 Çıktı', hint: 'Bina WhatsApp grubuna hazır özet mesajı kopyalayın veya asansör panosu / kapı altı QR kartlarını yazdırın.' });
-    if (role !== 'denetci') tabs.push({ id: 'gorunum_bildirim', label: 'Tema, Logo & Bildirim', hint: '5 kurumsal renk teması ve 5 bağımsız logo arasında anında geçiş yapın; canlı takvim ve olay bazlı anlık bildirim (ntfy) ayarlarını yönetin.' });
-    if (role === 'sahip') tabs.push({ id: 'yetki_ayar', label: 'Denetmen & Gizlilik', hint: 'Denetmen yetkilendirin, ortak ekrandaki ödeme görünümünü (Kapalı / Yıldızlı / Açık) ve bina IBAN bilgilerini düzenleyin.' });
-    else if (role === 'yonetici') tabs.push({ id: 'yetki_ayar', label: 'Bina Ayarları', hint: 'Bina IBAN, ortak ekran ödeme görünümü, duyuru ve telefon bilgilerini düzenleyin.' });
-    tabs.push({
-      id: 'denetim',
-      label: role === 'denetci' ? 'Kayıtlar & Yedek' : 'Kurulum Logu, Kayıtlar & Yedek',
-      hint: role === 'denetci'
-        ? 'Kimin ne zaman hangi kaydı değiştirdiğini görün ve mali arşivi dışa aktarın.'
-        : 'Kaç dairenin ve hangi sakinlerin uygulamayı indirdiğini (PWA), ntfy kurduğunu, işlem geçmişini görün ve tam arşivi yedekleyin. (Yalnızca yönetim görür.)'
-    });
+    const sections = [];
+    if (hasPerm(dash, 'odeme_isle') || hasPerm(dash, 'tahakkuk_fatura')) {
+      sections.push({
+        id: 'tahsilat', group: 'sik', icon: 'check',
+        title: 'Ödeme İşle & Dönem Kalemleri (÷51)',
+        desc: 'Sakin ödemelerini onaylayın, havale/elden ödeme girin; Aidat, Fatura ve Demirbaşı 51 daireye bölün.',
+        badge: pendingPays > 0 ? (pendingPays + ' Onay Bekliyor') : (ov.list.length > 0 ? (ov.list.length + ' Geciken Daire') : 'Güncel'),
+        badgeCls: pendingPays > 0 ? 'badge-warning' : (ov.list.length > 0 ? 'badge-danger' : 'badge-success')
+      });
+    }
+    if (hasPerm(dash, 'tahakkuk_fatura')) {
+      sections.push({
+        id: 'giderler', group: 'sik', icon: 'bill',
+        title: 'Fatura, Belge (PDF/Foto) & Banka Ekstresi',
+        desc: 'Doğalgaz, elektrik, su, demirbaş faturalarını PDF/fotoğraf ile yükleyin ve ay sonu banka ekstresini girin.',
+        badge: (dash.expenses || []).length + ' Fatura Kaydı',
+        badgeCls: 'badge-navy'
+      });
+    }
+    if (hasPerm(dash, 'wp_yazdir')) {
+      sections.push({
+        id: 'duyuru_cikti', group: 'sik', icon: 'chat',
+        title: 'Bina WhatsApp Grubu & A4 Çıktı',
+        desc: 'Tarih/tutar otomatik güncellenen ortak grup mesajı, sıralı kişisel hatırlatma kuyruğu ve A4/QR kartlar.',
+        badge: 'Ortak Grup + Sıralı WA',
+        badgeCls: 'badge-accent'
+      });
+    }
+    if (isAuditor || hasPerm(dash, 'ariza_takip')) {
+      sections.push({
+        id: 'arizalar', group: 'sik', icon: 'plan',
+        title: 'Arıza & Şikayet Takibi',
+        desc: 'Sakinlerden gelen arıza bildirimlerini inceleyin, yanıt yazın ve çözüldü olarak işaretleyin.',
+        badge: openComplaints > 0 ? (openComplaints + ' Açık Arıza') : 'Açık Arıza Yok',
+        badgeCls: openComplaints > 0 ? 'badge-warning' : 'badge-success'
+      });
+    }
 
-    const activeTabObj = tabs.find(function (t) { return t.id === subTab; }) || tabs[0];
-    const navHtml =
-      '<div class="subtab-grid">' + tabs.map(function (t) {
-        return '<button class="subtab-btn ' + (subTab === t.id ? 'active' : '') + '" onclick="App.setAdminSubTab(\'' + t.id + '\')">' + t.label + '</button>';
-      }).join('') + '</div>' +
-      (activeTabObj && activeTabObj.hint ? '<div class="admin-hint-bar"><strong>Bu sekmede ne yapılır?</strong> ' + Utils.escapeHtml(activeTabObj.hint) + '</div>' : '');
+    if (isAuditor || hasPerm(dash, 'telefon_daire')) {
+      const savedPhones = (dash.apartments || []).filter(function (d) { return Boolean(String(d.telefon || '').trim()); }).length;
+      sections.push({
+        id: 'daireler', group: 'diger', icon: 'users',
+        title: isAuditor ? '52 Daire Ödeme Defteri' : '52 Daire, Telefon Rehberi & Linkler',
+        desc: isAuditor ? 'Tüm dairelerin ay ay ödeme ve bakiye durumunu salt okunur inceleyin.' : 'Enter ile hızlı telefon rehberi, borç takibi ve tek tıkla kişisel WhatsApp giriş linkleri.',
+        badge: isAuditor ? 'Salt Okunur' : (savedPhones + ' / ' + (dash.apartments || []).length + ' Tel Kayıtlı'),
+        badgeCls: 'badge-neutral'
+      });
+    }
+    if (hasPerm(dash, 'pano_duyuru')) {
+      sections.push({
+        id: 'pano_yonet', group: 'diger', icon: 'star',
+        title: 'Duyuru, Teşekkür & Taziye Panosu',
+        desc: 'Gönüllü emek teşekkürleri, bina duyuruları, taziye, düğün ve geçmiş olsun paylaşımları.',
+        badge: (dash.announcements || []).length + ' İlan',
+        badgeCls: 'badge-neutral'
+      });
+    }
+    if (hasPerm(dash, 'plan_anket')) {
+      sections.push({
+        id: 'planlar', group: 'diger', icon: 'bill',
+        title: 'Planlanan İşler, Anket & Karar Defteri',
+        desc: 'Tamirat teklifleri, bina oylamaları ve karar defteri PDF/fotoğraf arşivi.',
+        badge: (dash.plannedWorks || []).length + ' Plan · ' + (dash.polls || []).length + ' Anket',
+        badgeCls: 'badge-neutral'
+      });
+    }
+    if (isOwner) {
+      sections.push({
+        id: 'yetki_ayar', group: 'diger', icon: 'sliders',
+        title: 'Yetki Switch Yönetimi & Bina Ayarları',
+        desc: 'Yönetici, görevli ve denetçi için 9 yetki switch\'ini açıp kapatın; IBAN ve gizlilik ayarlarını düzenleyin.',
+        badge: (dash.staffList || []).length + ' Yetkili',
+        badgeCls: 'badge-accent'
+      });
+    } else if (hasPerm(dash, 'kurulum_tema')) {
+      sections.push({
+        id: 'yetki_ayar', group: 'diger', icon: 'settings',
+        title: 'Bina Ayarları & Gizlilik',
+        desc: 'IBAN, açılış kasası, telefon rehberi ve ortak QR gizlilik ayarlarını düzenleyin.',
+        badge: 'Ayarlar',
+        badgeCls: 'badge-neutral'
+      });
+    }
+    if (hasPerm(dash, 'kurulum_tema')) {
+      sections.push({
+        id: 'gorunum_bildirim', group: 'diger', icon: 'palette',
+        title: 'Tema, Logo, Bildirim & Yasal Eşik',
+        desc: '5 kurumsal tema, 5 bağımsız logo, ntfy bildirim testleri ve KMK m.20 icra eşiği ayarları.',
+        badge: 'Görünüm & ntfy',
+        badgeCls: 'badge-neutral'
+      });
+    }
+    if (isOwner || isAuditor || hasPerm(dash, 'kurulum_tema')) {
+      const pwaCnt = (dash.usageLogs || []).filter(function (x) { return Boolean(x.pwa_kurulu); }).length;
+      sections.push({
+        id: 'denetim', group: 'diger', icon: 'shield',
+        title: isAuditor ? 'Kayıt Geçmişi & Mali Yedek' : 'Kurulum Logu, Kayıtlar & Yedek',
+        desc: isAuditor ? 'Değişiklik günlüğünü inceleyin ve mali arşivi indirin.' : 'Hangi sakinlerin uygulamayı kurduğunu görün, denetim günlüğünü inceleyin ve tam yedek alın.',
+        badge: isAuditor ? 'Denetim' : (pwaCnt + ' Kurulu Cihaz'),
+        badgeCls: 'badge-neutral'
+      });
+    }
 
+    const validIds = sections.map(function (s) { return s.id; });
+    const subTab = (App.state.adminSubTab && validIds.indexOf(App.state.adminSubTab) !== -1) ? App.state.adminSubTab : 'menu';
+
+    const shareStrip = App.state.lastShareMessage ? (
+      '<div class="iban-bar-card" style="margin-bottom:16px;">' +
+      '  <div><strong>Kayıt Tamamlandı — Bina WhatsApp Grubunda Paylaşın</strong><div class="muted small-txt">' + Utils.escapeHtml(App.state.lastShareMessage.slice(0, 120)) + '...</div></div>' +
+      '  <div class="btn-group">' +
+      '    <button class="btn btn-primary btn-sm" onclick="App.copyLastShareMessage()">Mesajı Kopyala</button>' +
+      '    <a class="btn btn-accent btn-sm" target="_blank" rel="noopener" href="' + Utils.escapeHtml(Utils.buildWhatsAppUrl('', App.state.lastShareMessage)) + '">WhatsApp\'ta Aç</a>' +
+      '    <button class="btn btn-outline btn-sm" onclick="App.clearLastShareMessage()">Kapat</button>' +
+      '  </div>' +
+      '</div>'
+    ) : '';
+
+    if (subTab === 'menu') {
+      const freqCards = sections.filter(function (s) { return s.group === 'sik'; });
+      const otherCards = sections.filter(function (s) { return s.group === 'diger'; });
+
+      function renderCardsGrid(list, isFeaturedGroup) {
+        return '<div class="action-grid">' + list.map(function (sec) {
+          return (
+            '<button class="action-tile' + (isFeaturedGroup ? ' tile-featured' : '') + '" onclick="App.setAdminSubTab(\'' + sec.id + '\')">' +
+            '  <div class="tile-icon' + (isFeaturedGroup ? ' icon-featured' : '') + '">' + Utils.icon(sec.icon) + '</div>' +
+            '  <div class="tile-body">' +
+            '    <div class="tile-title">' + Utils.escapeHtml(sec.title) + '</div>' +
+            '    <div class="tile-desc">' + Utils.escapeHtml(sec.desc) + '</div>' +
+            '    <div style="margin-top:7px;"><span class="badge ' + sec.badgeCls + '">' + Utils.escapeHtml(sec.badge) + '</span></div>' +
+            '  </div>' +
+            '  <span class="tile-arrow">' + Utils.icon('arrow', 'ico-sm') + '</span>' +
+            '</button>'
+          );
+        }).join('') + '</div>';
+      }
+
+      return (
+        UiPublic.renderBackBar((roleLabels[role] || role) + ' Paneli', dash.staff.ad_soyad + (dash.staff.bitis_tarihi ? ' · Yetki Bitiş: ' + dash.staff.bitis_tarihi : '') + ' · Yapmak istediğiniz işlemi seçin.') +
+        '<div class="toolbar-row" style="margin-top:-6px;">' +
+        '  <div class="muted small-txt">Yalnızca yetkiniz açık olan bölümler gösterilir.</div>' +
+        '  <div class="btn-group"><button class="btn btn-outline btn-sm" onclick="App.refreshAdmin()">Yenile</button><button class="btn btn-outline btn-sm" onclick="App.logoutStaff()">Çıkış</button></div>' +
+        '</div>' +
+        shareStrip +
+        (freqCards.length ? '<h3 class="group-heading" style="margin-top:8px;">Sık Kullanılan İşlemler</h3>' + renderCardsGrid(freqCards, true) : '') +
+        (otherCards.length ? '<h3 class="group-heading">Diğer Yönetim Araçları</h3>' + renderCardsGrid(otherCards, false) : '') +
+        (!sections.length ? '<div class="card"><p class="muted">Hesabınız için aktif bir yönetim modülü atanmamış. Sistem sahibi ile iletişime geçiniz.</p></div>' : '')
+      );
+    }
+
+    const curSec = sections.find(function (s) { return s.id === subTab; }) || { title: 'Yönetim', desc: '' };
     let bodyHtml = '';
     if (subTab === 'tahsilat') bodyHtml = renderPaymentsAndAccrual(dash);
     else if (subTab === 'daireler') bodyHtml = renderApartmentsTab(dash, role);
     else if (subTab === 'giderler') bodyHtml = renderExpensesAdminTab(dash);
     else if (subTab === 'pano_yonet') bodyHtml = renderBoardAdminTab(dash);
     else if (subTab === 'planlar') bodyHtml = renderPlansPollsDocsAdmin(dash);
-    else if (subTab === 'arizalar') bodyHtml = renderComplaintsManager(dash.complaints);
+    else if (subTab === 'arizalar') bodyHtml = renderComplaintsManager(dash.complaints, isAuditor);
     else if (subTab === 'duyuru_cikti') bodyHtml = renderWhatsAppAndPrintTab(dash, pub);
     else if (subTab === 'gorunum_bildirim') bodyHtml = renderThemeAndNotificationsTab(dash);
     else if (subTab === 'yetki_ayar') bodyHtml = renderOwnerSettingsAndStaffTab(dash, role);
     else if (subTab === 'denetim') bodyHtml = renderAuditAndBackupTab(dash, role);
 
     return (
-      UiPublic.renderBackBar((roleLabels[role] || role) + ' Paneli', dash.staff.ad_soyad + (dash.staff.bitis_tarihi ? ' · Yetki Bitiş: ' + dash.staff.bitis_tarihi : '')) +
-      '<div class="toolbar-row" style="margin-top:-8px;">' +
-      '  <div class="muted small-txt">Aşağıdaki sekmelerden yapmak istediğiniz işlemi seçin:</div>' +
-
-      '  <div class="btn-group">' +
-      '    <button class="btn btn-outline btn-sm" onclick="App.refreshAdmin()">Yenile</button>' +
-      '    <button class="btn btn-outline btn-sm" onclick="App.logoutStaff()">Çıkış</button>' +
+      '<header class="subpage-head">' +
+      '  <div class="toolbar-row" style="margin-bottom:10px;">' +
+      '    <button class="btn-back" style="margin-bottom:0;" onclick="App.setAdminSubTab(\'menu\')">' + Utils.icon('back', 'ico-sm') + '<span>Yönetim Menüsüne Dön</span></button>' +
+      '    <div class="btn-group"><button class="btn btn-outline btn-sm" onclick="App.refreshAdmin()">Yenile</button><button class="btn btn-outline btn-sm" onclick="App.logoutStaff()">Çıkış</button></div>' +
       '  </div>' +
-      '</div>' +
-      navHtml +
-      (App.state.lastShareMessage ? (
-        '<div class="iban-bar-card" style="margin-bottom:16px;">' +
-        '  <div><strong>Kayıt Tamamlandı — WhatsApp Grubunda Paylaşın</strong><div class="muted small-txt">' + Utils.escapeHtml(App.state.lastShareMessage.slice(0, 120)) + '...</div></div>' +
-        '  <div class="btn-group">' +
-        '    <button class="btn btn-primary btn-sm" onclick="App.copyLastShareMessage()">Mesajı Kopyala</button>' +
-        '    <a class="btn btn-accent btn-sm" target="_blank" rel="noopener" href="' + Utils.escapeHtml(Utils.buildWhatsAppUrl('', App.state.lastShareMessage)) + '">WhatsApp\'ta Aç</a>' +
-        '    <button class="btn btn-outline btn-sm" onclick="App.clearLastShareMessage()">Kapat</button>' +
-        '  </div>' +
-        '</div>'
-      ) : '') +
+      '  <div class="subpage-heading">' +
+      '    <h2 class="page-title">' + Utils.escapeHtml(curSec.title) + '</h2>' +
+      '    <p class="page-subtitle">' + Utils.escapeHtml(curSec.desc) + '</p>' +
+      '  </div>' +
+      '</header>' +
+      shareStrip +
       bodyHtml
     );
   }
@@ -226,6 +452,7 @@ window.UiAdmin = (function () {
             '  <td class="text-right"><strong class="text-danger">' + Utils.formatTL(x.overdueSum) + '</strong></td>' +
             '  <td class="text-right"><div class="btn-group-wrap" style="justify-content:flex-end;">' +
             (x.telefon ? '<a class="btn btn-outline btn-xs" href="' + Utils.escapeHtml(Utils.telHref(x.telefon)) + '">Ara</a>' : '') +
+            '    <button class="btn btn-outline btn-xs" onclick="App.openPersonalWaForApt(' + x.daire_no + ')">WA Mesaj</button>' +
             '    <button class="btn btn-outline btn-xs" onclick="App.handleSendNtfyReminder(\'gecikenler\', ' + x.daire_no + ')">ntfy</button>' +
             '  </div></td>' +
             '</tr>'
@@ -256,30 +483,78 @@ window.UiAdmin = (function () {
       '        <div class="form-group"><label>Ödeme Tarihi</label><input name="odeme_tarihi" type="date" class="input-text" value="' + Utils.todayStr() + '"></div>' +
       '        <div class="form-group"><label>Açıklama</label><input name="aciklama" type="text" class="input-text" placeholder="Banka ref / not"></div>' +
       '      </div>' +
+      renderFileDropzone('foto', 'Makbuz / Dekont Belgesi (PDF, JPG, PNG — Opsiyonel)', 'pay-adm') +
       '      <button type="submit" class="btn btn-primary btn-block">Ödemeyi Onaylı Kaydet</button>' +
       '    </form>' +
       '  </div>' +
 
       '  <div class="card">' +
-      '    <h3>2. Aylık Eşit Tahakkuk Aç (51 Daire)</h3>' +
-      '    <p class="muted small-txt" style="margin-bottom:12px;">Tüm dairelere eşit Aidat, Isınma ve varsa Demirbaş tek tıkla borçlandırılır. Daire 0 (Görevli) otomatik muaf tutulur.</p>' +
-      '    <form onsubmit="App.handleCreatePeriod(event)">' +
+      '    <h3>2. Dönem Kalemi Ekle (Fatura / Aidat / Demirbaş / Diğer)</h3>' +
+      '    <p class="muted small-txt" style="margin-bottom:12px;">Her faturayı, aidatı veya demirbaşı geldikçe ayrı ayrı ekleyin. <strong>Toplam Bina Tutarı</strong> girdiğinizde sistem otomatik <strong>51 daireye böler ve küsüratı yukarı yuvarlar</strong>.</p>' +
+      '    <form id="charge-item-form" onsubmit="App.handleAddChargeItem(event)">' +
       '      <div class="form-row">' +
       '        <div class="form-group"><label>Dönem (YYYY-AA)</label><input name="donem" type="month" class="input-text" value="' + Utils.currentMonthKey() + '" required></div>' +
-      '        <div class="form-group"><label>Son Ödeme Günü</label><input name="son_odeme_gunu" type="number" min="1" max="31" class="input-text" value="' + Utils.escapeHtml((dash.settings && dash.settings.SON_ODEME_GUNU) || '15') + '"></div>' +
+      '        <div class="form-group"><label>Son Ödeme Günü</label><input name="son_odeme_gunu" type="number" min="1" max="28" class="input-text" value="' + Utils.escapeHtml((dash.settings && dash.settings.SON_ODEME_GUNU) || '15') + '"></div>' +
       '      </div>' +
       '      <div class="form-row">' +
-      '        <div class="form-group"><label>Eşit Aidat (TL)</label><input name="aidat_tutari" type="number" min="0" step="1" class="input-text" placeholder="Örn: 750" required></div>' +
-      '        <div class="form-group"><label>Eşit Isınma Payı (TL)</label><input name="isinma_tutari" type="number" min="0" step="1" class="input-text" placeholder="Örn: 1450" value="0"></div>' +
+      '        <div class="form-group"><label>Kalem Türü</label><select name="kalem_turu" class="input-select" onchange="App.onChargeTypeChange(this)">' +
+      Utils.CHARGE_TYPES.map(function (ct) { return '<option value="' + Utils.escapeHtml(ct.value) + '">' + Utils.escapeHtml(ct.label) + '</option>'; }).join('') +
+      '        </select></div>' +
+      '        <div class="form-group"><label>Gider Tipi</label><select name="gider_tipi" id="ci-gider-tipi" class="input-select"><option>İşletme (Kiracı/Sakin)</option><option>Demirbaş (Ev Sahibi)</option></select></div>' +
       '      </div>' +
+      '      <div id="ci-ozel-tur-wrap" class="form-group hidden"><label>Özel Kalem Adı (Diğer seçildiğinde)</label><input name="ozel_tur" type="text" class="input-text" placeholder="Örn: Asansör Halat Bakım Payı"></div>' +
       '      <div class="form-row">' +
-      '        <div class="form-group"><label>Demirbaş / Ek Gider (TL)</label><input name="demirbas_tutari" type="number" min="0" step="1" class="input-text" value="0"></div>' +
-      '        <div class="form-group"><label>Ek Gider Açıklaması</label><input name="demirbas_aciklama" type="text" class="input-text" placeholder="Örn: Çatı onarım payı"></div>' +
+      '        <div class="form-group"><label>Toplam Bina Tutarı (TL) — Otomatik ÷ 51</label><input id="ci-toplam" name="toplam_tutar" type="number" min="0" step="0.01" class="input-text" placeholder="Örn: 50000" oninput="App.recalcChargeSplit(\'toplam\')"></div>' +
+      '        <div class="form-group"><label>Daire Başı Pay (TL) — Yukarı Yuvarlı</label><input id="ci-daire-basi" name="daire_basi_tutar" type="number" min="1" step="1" class="input-text" placeholder="Örn: 750" oninput="App.recalcChargeSplit(\'daire_basi\')" required></div>' +
       '      </div>' +
-      '      <button type="submit" class="btn btn-accent btn-block">51 Daireye Tahakkuku Kaydet</button>' +
+      '      <input type="hidden" id="ci-giris-modu" name="giris_modu" value="daire_basi">' +
+      '      <div id="ci-split-preview" class="split-preview-box">Aidat için doğrudan <strong>Daire Başı</strong> tutarı, ortak faturalar ve demirbaş için <strong>Toplam Bina Tutarını</strong> girin (küsürat otomatik yukarı yuvarlanır).</div>' +
+      '      <div class="form-group"><label>Açıklama (Tüm Kalemler İçin)</label><input name="aciklama" type="text" class="input-text" placeholder="Örn: Aralık ayı ortak elektrik faturası / Çatı tamiratı"></div>' +
+      '      <div class="form-group" style="display:flex;align-items:center;gap:8px;margin-bottom:8px;">' +
+      '        <input id="ci-add-exp" name="gider_olarak_ekle" type="checkbox" style="width:17px;height:17px;" onchange="document.getElementById(\'ci-photo-wrap\').classList.toggle(\'hidden\', !this.checked)">' +
+      '        <label for="ci-add-exp" style="margin:0;cursor:pointer;font-size:0.84rem;">Bu kalemi aynı zamanda <strong>Bina Faturaları & Giderler</strong> listesine de ekle</label>' +
+      '      </div>' +
+      '      <div id="ci-photo-wrap" class="hidden">' + renderFileDropzone('foto', 'Fatura / Belge Yükle (PDF, JPG, JPEG, PNG, WEBP)', 'ci-doc') + '</div>' +
+      '      <button type="submit" class="btn btn-accent btn-block">Kalemi 51 Daireye Ekle</button>' +
       '    </form>' +
       '  </div>' +
       '</div>' +
+
+      (function () {
+        const allItems = dash.chargeItems || [];
+        const selFilter = App.state.chargePeriodFilter || 'Tümü';
+        const periodSet = ['Tümü'].concat((dash.periods || []).map(function (p) { return p.donem; }));
+        const shown = allItems.filter(function (ci) { return selFilter === 'Tümü' || ci.donem === selFilter; });
+        const sumPerFlat = shown.reduce(function (s, x) { return s + Number(x.daire_basi_tutar || 0); }, 0);
+        const rowsHtml = shown.map(function (ci) {
+          const isDem = String(ci.gider_tipi || '').toLowerCase().indexOf('demirba') !== -1;
+          return (
+            '<tr>' +
+            '  <td><strong>' + Utils.formatPeriod(ci.donem) + '</strong><div class="muted small-txt">Son gün: Ayın ' + Utils.escapeHtml(ci.son_odeme_gunu || '15') + '\'i</div></td>' +
+            '  <td><strong>' + Utils.escapeHtml(ci.kalem_turu) + '</strong> <span class="badge ' + (isDem ? 'badge-accent' : 'badge-neutral') + '">' + (isDem ? 'Demirbaş' : 'İşletme') + '</span>' +
+            (ci.aciklama ? '<div class="muted small-txt">' + Utils.escapeHtml(ci.aciklama) + '</div>' : '') + '</td>' +
+            '  <td class="text-right">' + Utils.formatTL(ci.toplam_tutar) + '</td>' +
+            '  <td class="text-right"><strong>' + Utils.formatTL(ci.daire_basi_tutar) + '</strong><div class="muted small-txt">÷ ' + (ci.bolunen_daire || 51) + ' daire</div></td>' +
+            '  <td class="text-right"><button class="btn btn-danger btn-xs" onclick="App.handleDeleteChargeItem(\'' + Utils.escapeJsAttr(ci.id) + '\')">Sil</button></td>' +
+            '</tr>'
+          );
+        }).join('');
+
+        return (
+          '<div class="card table-card">' +
+          '  <div class="card-header">' +
+          '    <div><h3>Tanımlı Dönem Kalemleri (Ayrı Ayrı Eklenen Aidat, Fatura & Demirbaşlar)</h3>' +
+          '    <p class="muted small-txt">' + (selFilter !== 'Tümü' ? (Utils.formatPeriod(selFilter) + ' daire başı toplamı: <strong>' + Utils.formatTL(sumPerFlat) + '</strong>') : ('Toplam ' + shown.length + ' kalem tanımlı')) + '</p></div>' +
+          '    <select class="input-select" style="width:185px;" onchange="App.setChargePeriodFilter(this.value)">' +
+          periodSet.map(function (p) { return '<option value="' + p + '"' + (p === selFilter ? ' selected' : '') + '>' + (p === 'Tümü' ? 'Tüm Dönemler' : Utils.formatPeriod(p)) + '</option>'; }).join('') +
+          '    </select>' +
+          '  </div>' +
+          '  <div class="table-wrap"><table class="data-table"><thead><tr><th>Dönem</th><th>Kalem & Açıklama</th><th class="text-right">Toplam Tutar</th><th class="text-right">Daire Başı (Yukarı)</th><th class="text-right">İşlem</th></tr></thead><tbody>' +
+          (rowsHtml || '<tr><td colspan="5" class="text-center muted">Henüz ayrı kalem eklenmemiş. Yukarıdan Aidat, Elektrik, Doğalgaz, Su veya Demirbaş ekleyebilirsiniz.</td></tr>') +
+          '  </tbody></table></div>' +
+          '</div>'
+        );
+      })() +
 
       '<div class="card table-card">' +
       '  <div class="card-header"><div><h3>Son İşlenen Ödemeler (Son 20 Kayıt)</h3><p class="muted small-txt">Hatalı girilen bir ödeme varsa yanındaki Sil tuşuyla kaldırabilirsiniz (işlem günlüğüne kaydedilir).</p></div></div>' +
@@ -294,7 +569,7 @@ window.UiAdmin = (function () {
           '  <td>' + Utils.escapeHtml(o.donem) + '<div class="muted small-txt">' + Utils.escapeHtml(o.tur || '') + ' · ' + Utils.escapeHtml(o.yontem || '') + '</div></td>' +
           '  <td class="text-right"><strong>' + Utils.formatTL(o.tutar) + '</strong></td>' +
           '  <td><span class="badge ' + bCls + '">' + bLbl + '</span></td>' +
-          '  <td class="text-right"><button class="btn btn-danger btn-xs" onclick="App.handleDeletePayment(\'' + Utils.escapeJsAttr(o.id) + '\')">Sil</button></td>' +
+          '  <td class="text-right">' + (o.dekont_url ? '<button class="btn btn-outline btn-xs" onclick="Utils.openImageModal(\'' + Utils.escapeJsAttr(o.dekont_url) + '\', \'Ödeme Dekontu\')">Belge</button> ' : '') + (hasPerm(dash, 'odeme_sil') ? '<button class="btn btn-danger btn-xs" onclick="App.handleDeletePayment(\'' + Utils.escapeJsAttr(o.id) + '\')">Sil</button>' : '<span class="muted small-txt">Yetki Kapalı</span>') + '</td>' +
           '</tr>'
         );
       }).join('') || '<tr><td colspan="6" class="text-center muted">Henüz ödeme kaydı yok.</td></tr>') +
@@ -346,8 +621,8 @@ window.UiAdmin = (function () {
           '  <td><strong>Daire ' + d.daire_no + '</strong><div class="muted small-txt">' + Utils.escapeHtml(d.kat) + '</div></td>' +
           '  <td><strong>' + Utils.escapeHtml(d.sakin_adi || '(Boş Daire)') + '</strong>' +
           (d.ev_sahibi_adi ? '<div class="muted small-txt">Ev Sahibi: ' + Utils.escapeHtml(d.ev_sahibi_adi) + '</div>' : '') + '</td>' +
-          '  <td><input type="tel" class="input-text input-tel-cell" data-daire="' + d.daire_no + '" data-field="telefon" placeholder="05XX XXX XX XX" value="' + Utils.escapeHtml(fmtTel) + '"></td>' +
-          '  <td><input type="tel" class="input-text input-tel-cell" data-daire="' + d.daire_no + '" data-field="ev_sahibi_tel" placeholder="Kiracı varsa ev sahibi tel" value="' + Utils.escapeHtml(fmtOwnerTel) + '"></td>' +
+          '  <td><input type="tel" class="input-text input-tel-cell" data-daire="' + d.daire_no + '" data-field="telefon" onkeydown="App.handlePhoneEnterKey(event, this)" placeholder="05XX XXX XX XX" value="' + Utils.escapeHtml(fmtTel) + '"></td>' +
+          '  <td><input type="tel" class="input-text input-tel-cell" data-daire="' + d.daire_no + '" data-field="ev_sahibi_tel" onkeydown="App.handlePhoneEnterKey(event, this)" placeholder="Kiracı varsa ev sahibi tel" value="' + Utils.escapeHtml(fmtOwnerTel) + '"></td>' +
           '  <td class="text-right"><div class="btn-group-wrap" style="justify-content:flex-end;">' +
           (fmtTel ? '<a class="btn btn-outline btn-xs" href="' + Utils.escapeHtml(Utils.telHref(d.telefon)) + '">Ara</a>' : '') +
           (fmtTel ? '<a class="btn btn-outline btn-xs" target="_blank" rel="noopener" href="' + Utils.escapeHtml(Utils.buildWhatsAppUrl(d.telefon, 'Merhaba ' + (d.sakin_adi || '') + ', Aydıncı Sitesi yönetimi adına ulaşıyorum.')) + '">WA</a>' : '') +
@@ -362,7 +637,7 @@ window.UiAdmin = (function () {
         '<form onsubmit="App.handleBulkSavePhones(event)">' +
         '  <div class="card table-card">' +
         '    <div class="card-header">' +
-        '      <div><h3>Sakin & Ev Sahibi Telefon Rehberi (Yalnızca Yönetim Görür)</h3><p class="muted small-txt">Numaraları yazıp üst veya alttaki <strong>Tüm Telefonları Kaydet</strong> düğmesine basın. KVKK gereği telefon numaraları sakinlere ve ortak ekrana kesinlikle gösterilmez.</p></div>' +
+        '      <div><h3>Sakin & Ev Sahibi Telefon Rehberi (Yalnızca Yönetim Görür)</h3><p class="muted small-txt">Hızlı giriş: Numarayı yazıp <strong>Enter</strong> tuşuna basınca otomatik alt daireye geçer (Shift+Enter yukarı çıkar); bitince <strong>Tüm Telefonları Kaydet</strong> düğmesine basın. KVKK gereği telefon numaraları sakinlere ve ortak ekrana kesinlikle gösterilmez.</p></div>' +
         '      <button type="submit" class="btn btn-primary btn-sm">Tüm Telefonları Kaydet</button>' +
         '    </div>' +
         '    <div class="table-wrap"><table class="data-table"><thead><tr><th>Daire</th><th>Sakin / Ev Sahibi</th><th>Sakin Telefonu</th><th>Ev Sahibi Telefonu (Opsiyonel)</th><th class="text-right">Hızlı İletişim</th></tr></thead><tbody>' +
@@ -382,7 +657,7 @@ window.UiAdmin = (function () {
       const magicLink = baseUrl + '?t=' + encodeURIComponent(d.token || '');
       const ownerLink = baseUrl + '?t=' + encodeURIComponent(d.ev_sahibi_token || '');
       const waMsg = 'Merhaba ' + (d.sakin_adi || ('Daire ' + d.daire_no)) + ', Aydıncı Sitesi şeffaf gelir-gider ve aidat takip uygulamanıza aşağıdaki kişisel linkten şifre girmeden tek tıkla giriş yapabilirsiniz:\n' + magicLink + '\n(Yedek PIN kodunuz: ' + d.pin + ')';
-      const remindMsg = 'Merhaba, Aydıncı Sitesi Daire ' + d.daire_no + ' güncel bakiyeniz ' + Utils.formatTL(d.kalan_borc) + ' olarak görünmektedir. Bina IBAN ve detaylar için linkiniz:\n' + magicLink;
+      const remindMsg = buildAutoPersonalWaMessage(dash, d);
       const fmtTel = Utils.formatPhone(d.telefon);
       const fmtOwnerTel = Utils.formatPhone(d.ev_sahibi_tel);
 
@@ -467,14 +742,19 @@ window.UiAdmin = (function () {
       '        <div class="form-group"><label>Fatura Tarihi</label><input name="tarih" type="date" class="input-text" value="' + Utils.todayStr() + '" required></div>' +
       '      </div>' +
       '      <div class="form-row">' +
-      '        <div class="form-group"><label>Kategori</label><select name="kategori" class="input-select"><option>Merkezi Doğalgaz</option><option>Ortak Elektrik</option><option>Ortak Su</option><option>Görevli Maaş & SGK</option><option>Asansör Bakım</option><option>Temizlik & Sarf</option><option>Demirbaş / Onarım</option><option>Bina Sigortası</option><option>Diğer</option></select></div>' +
-      '        <div class="form-group"><label>Gider Tipi</label><select name="gider_tipi" class="input-select"><option>İşletme (Kiracı/Sakin)</option><option>Demirbaş (Ev Sahibi)</option></select></div>' +
+      '        <div class="form-group"><label>Fatura / Gider Türü</label><select name="kategori" class="input-select" onchange="App.onExpenseCatChange(this)"><option>Doğalgaz Faturası</option><option>Elektrik Faturası</option><option>Su Faturası</option><option>Demirbaş</option><option>Görevli Maaş & SGK</option><option>Asansör Bakım</option><option>Temizlik & Sarf</option><option>Bina Sigortası</option><option>Diğer</option></select></div>' +
+      '        <div class="form-group"><label>Gider Tipi</label><select id="exp-gider-tipi" name="gider_tipi" class="input-select"><option>İşletme (Kiracı/Sakin)</option><option>Demirbaş (Ev Sahibi)</option></select></div>' +
       '      </div>' +
       '      <div class="form-row">' +
-      '        <div class="form-group"><label>Tutar (TL)</label><input name="tutar" type="number" step="0.01" min="1" class="input-text" required></div>' +
-      '        <div class="form-group"><label>Fatura / Makbuz Fotoğrafı</label><input name="foto" type="file" accept="image/*" class="input-file"></div>' +
+      '        <div class="form-group"><label>Toplam Tutar (TL)</label><input name="tutar" type="number" step="0.01" min="1" class="input-text" oninput="App.updateExpenseSplitPreview(this.value)" required></div>' +
       '      </div>' +
-      '      <div class="form-group"><label>Açıklama</label><input name="aciklama" type="text" class="input-text" placeholder="Örn: Kasım 2026 ortak elektrik faturası" required></div>' +
+      renderFileDropzone('foto', 'Fatura / Harcama Belgesi Yükle (PDF, JPG, JPEG, PNG, WEBP)', 'exp-doc') +
+      '      <div id="exp-split-preview" class="split-preview-box hidden"></div>' +
+      '      <div class="form-group"><label>Açıklama</label><input name="aciklama" type="text" class="input-text" placeholder="Örn: Aralık 2026 ortak elektrik faturası" required></div>' +
+      '      <div class="form-group" style="display:flex;align-items:center;gap:8px;">' +
+      '        <input id="exp-split-cb" name="tahakkuka_bol" type="checkbox" style="width:17px;height:17px;">' +
+      '        <label for="exp-split-cb" style="margin:0;cursor:pointer;font-size:0.84rem;">Bu tutarı <strong>51 daireye yukarı yuvarlayarak böl</strong> ve dönem borcuna (tahakkuka) ekle</label>' +
+      '      </div>' +
       '      <button type="submit" class="btn btn-primary btn-block">Faturayı Kaydet</button>' +
       '    </form>' +
       '  </div>' +
@@ -488,7 +768,7 @@ window.UiAdmin = (function () {
       '        <div class="form-group"><label>Bankadaki Gerçek Bakiye (TL)</label><input name="banka_bakiyesi" type="number" step="0.01" class="input-text" required></div>' +
       '      </div>' +
       '      <div class="form-group"><label>Açıklama / Not</label><input name="notlar" type="text" class="input-text" placeholder="Örn: Ziraat Bankası ay sonu kapanış ekstresi"></div>' +
-      '      <div class="form-group"><label>Banka Ekstresi Görseli</label><input name="foto" type="file" accept="image/*" class="input-file"></div>' +
+      renderFileDropzone('foto', 'Banka Ekstresi Belgesi (PDF, JPG, PNG, WEBP)', 'stmt-doc') +
       '      <button type="submit" class="btn btn-accent btn-block">Ekstreyi Yayınla</button>' +
       '    </form>' +
       '  </div>' +
@@ -539,7 +819,7 @@ window.UiAdmin = (function () {
       '    <div class="form-row">' +
       '      <div class="form-group"><label>Tarih</label><input name="tarih" type="date" class="input-text" value="' + Utils.todayStr() + '"></div>' +
       '      <div class="form-group"><label>Kategori</label><select name="kategori" class="input-select"><option>Karar Defteri</option><option>Asansör Muayene</option><option>Bina Sigortası</option><option>Duyuru / Tutanak</option></select></div>' +
-      '      <div class="form-group"><label>Belge Görseli</label><input name="foto" type="file" accept="image/*" class="input-file"></div>' +
+      renderFileDropzone('foto', 'Karar / Resmi Belge Yükle (PDF, JPG, PNG, WEBP)', 'karar-doc') +
       '    </div>' +
       '    <div class="form-group"><label>Belge Başlığı</label><input name="baslik" type="text" class="input-text" required></div>' +
       '    <div class="form-group"><label>Kısa Özet</label><input name="ozet" type="text" class="input-text"></div>' +
@@ -588,40 +868,114 @@ window.UiAdmin = (function () {
   }
 
   function renderWhatsAppAndPrintTab(dash, pub) {
-    const s = (pub && pub.summary) || {};
-    const cfg = (pub && pub.settings) || {};
-    const activeDonem = (pub && pub.activeDonem) || Utils.currentMonthKey();
-    const baseUrl = Utils.getBaseUrl();
+    const st = dash.settings || {};
+    const periods = dash.periods || [];
+    const selectedDonem = App.state.waPeriod || (pub && pub.activeDonem) || (periods[0] && periods[0].donem) || Utils.currentMonthKey();
+    const nonExempt = (dash.apartments || []).filter(function (d) { return !d.muaf; });
+    const selectedAptNo = Number(App.state.waSelectedApt || (nonExempt[0] ? nonExempt[0].daire_no : 1));
+    const selectedApt = nonExempt.find(function (d) { return Number(d.daire_no) === selectedAptNo; }) || nonExempt[0];
 
-    const waGroupText =
-      '🏢 *' + (cfg.site_adi || 'Aydıncı Sitesi') + ' — ' + Utils.formatPeriod(activeDonem) + ' Bilgilendirmesi*\n\n' +
-      '📊 Güncel Bina Kasası: ' + Utils.formatTL(s.guncel_kasa) + '\n' +
-      '✅ Tahsilat Durumu: ' + (s.odeyen_daire || 0) + '/' + (s.toplam_daire || 51) + ' daire (%' + (s.tahsilat_orani || 0) + ')\n' +
-      '🧾 Aylık Toplam Gider: ' + Utils.formatTL(s.donem_gider) + '\n' +
-      '📅 Son Ödeme Günü: Ayın ' + (cfg.son_odeme_gunu || 15) + '\'i\n\n' +
-      'Tüm bina faturaları, banka ekstresi ve kendi daire bakiyeniz için:\n' + baseUrl + '\n\n' +
-      '🏦 IBAN: ' + (cfg.iban || '') + '\nAlıcı: ' + (cfg.hesap_sahibi || '');
+    const waGroupText = buildAutoGroupWaMessage(dash, pub, selectedDonem);
+    const waPersonalText = selectedApt ? buildAutoPersonalWaMessage(dash, selectedApt, selectedDonem) : '';
+
+    const periodOpts = periods.map(function (p) {
+      return '<option value="' + Utils.escapeHtml(p.donem) + '"' + (p.donem === selectedDonem ? ' selected' : '') + '>' + Utils.formatPeriod(p.donem) + '</option>';
+    }).join('') || ('<option value="' + selectedDonem + '">' + Utils.formatPeriod(selectedDonem) + '</option>');
+
+    const aptOpts = nonExempt.map(function (d) {
+      const hasTel = Boolean(String(d.telefon || '').trim());
+      return '<option value="' + d.daire_no + '"' + (Number(d.daire_no) === selectedAptNo ? ' selected' : '') + '>' +
+        'Daire ' + d.daire_no + ' — ' + Utils.escapeHtml(d.sakin_adi || 'Boş') +
+        (d.kalan_borc > 0 ? ' · Kalan: ' + Utils.formatTL(d.kalan_borc) : ' · Borç Yok') +
+        (hasTel ? ' [Tel Var]' : ' [Tel Yok]') +
+        '</option>';
+    }).join('');
+
+    const curGroupTpl = (st.WA_ORTAK_SABLON && String(st.WA_ORTAK_SABLON).trim()) ? st.WA_ORTAK_SABLON : Utils.DEFAULT_WA_GROUP_TEMPLATE;
+    const curPersonalTpl = (st.WA_KISISEL_SABLON && String(st.WA_KISISEL_SABLON).trim()) ? st.WA_KISISEL_SABLON : Utils.DEFAULT_WA_PERSONAL_TEMPLATE;
+    const curLegalNote = (st.WA_HUKUKI_NOT && String(st.WA_HUKUKI_NOT).trim()) ? st.WA_HUKUKI_NOT : Utils.DEFAULT_WA_LEGAL_NOTE;
 
     return (
+      '<div class="toolbar-strip">' +
+      '  <div class="period-picker"><label>Mesaj Dönemi (Tutar & Tarih Otomatik Güncellenir):</label><select class="input-select" style="width:185px;" onchange="App.setWaPeriod(this.value)">' + periodOpts + '</select></div>' +
+      '  <div class="muted small-txt">Bugünün tarihi: <strong>' + Utils.formatDateTR(Utils.todayStr()) + '</strong> · Tüm tutarlar seçilen döneme göre otomatik hesaplanır.</div>' +
+      '</div>' +
+
       '<div class="grid-2">' +
       '  <div class="card">' +
-      '    <h3>KVKK Uyumlu Bina WhatsApp Grubu Mesajı</h3>' +
-      '    <p class="muted small-txt" style="margin-bottom:10px;">Borçlu isimleri ifşa etmeden, şeffaf özet ve link paylaşımı için tek tıkla kopyalayıp gruba atın.</p>' +
-      '    <textarea id="wa-group-textarea" rows="10" class="input-text">' + Utils.escapeHtml(waGroupText) + '</textarea>' +
+      '    <h3>1. Ortak Grup Mesajı (Bina WhatsApp Grubu)</h3>' +
+      '    <p class="muted small-txt" style="margin:4px 0 10px;">Borçlu ismi paylaşmadan o ayın tüm kalemlerini, tutarları, IBAN ve hukuki gecikme notunu otomatik doldurur. Göndermeden önce kutu içinden anlık düzenleyebilirsiniz.</p>' +
+      '    <textarea id="wa-group-textarea" rows="13" class="input-text">' + Utils.escapeHtml(waGroupText) + '</textarea>' +
       '    <div class="btn-group" style="margin-top:10px;">' +
-      '      <button class="btn btn-primary" onclick="Utils.copyText(document.getElementById(\'wa-group-textarea\').value, \'WhatsApp mesajı\')">Mesajı Kopyala</button>' +
-      '      <a class="btn btn-outline" target="_blank" rel="noopener" href="' + Utils.escapeHtml(Utils.buildWhatsAppUrl('', waGroupText)) + '">WhatsApp\'ta Aç</a>' +
+      '      <button class="btn btn-primary btn-sm" onclick="Utils.copyText(document.getElementById(\'wa-group-textarea\').value, \'Ortak grup mesajı\')">Mesajı Kopyala</button>' +
+      '      <button class="btn btn-accent btn-sm" onclick="App.openDynamicWhatsApp(\'\', \'wa-group-textarea\')">WhatsApp\'ta Paylaş</button>' +
       '    </div>' +
       '  </div>' +
 
       '  <div class="card">' +
-      '    <h3>Yazdırılabilir A4 Panolar & Kapı Altı QR Kartları</h3>' +
-      '    <p class="muted" style="margin-bottom:14px;">Akıllı telefonu olmayan veya şifre girmekte zorlanan sakinler için tek tıkla PDF/yazıcı çıktıları:</p>' +
-      '    <div class="stack-btns">' +
-      '      <button class="btn btn-primary btn-block" onclick="App.printElevatorSummary()">🖨️ Asansör Panosu A4 Gelir-Gider Özeti + Ortak QR</button>' +
-      '      <button class="btn btn-accent btn-block" onclick="App.printAllDoorQrCards()">✂️ 51 Daire Kapı Altı Kişisel QR + PIN Kartları (7 Sayfa A4)</button>' +
+      '    <h3>2. Sıralı Borç Hatırlatma Kuyruğu & Şahsa Özel Mesaj</h3>' +
+      '    <p class="muted small-txt" style="margin:4px 0 10px;">WhatsApp güvenlik kuralları gereği arka planda otomatik toplu mesaj atılmasına izin vermez; ancak aşağıdaki <strong>Sıralı Kuyruk</strong> ile geciken her daireyi sırayla tek dokunuşta WhatsApp\'ta hazır açabilirsiniz:</p>' +
+      (function () {
+        const ov = computeAdminOverdueSummary(dash);
+        const sentMap = App.state.waSentQueue || {};
+        const totalQ = ov.list.length;
+        const sentCnt = ov.list.filter(function (x) { return Boolean(sentMap[x.daire_no]); }).length;
+        const nextItem = ov.list.find(function (x) { return !sentMap[x.daire_no]; });
+        if (!totalQ) return '<div class="help-note-box" style="margin:0 0 12px;">Günü geçen gecikmiş daire bulunmuyor.</div>';
+        return (
+          '<div class="wa-queue-box">' +
+          '  <div class="wa-queue-head">' +
+          '    <span>Geciken Daireler: <strong>' + sentCnt + ' / ' + totalQ + ' gönderildi</strong></span>' +
+          '    <div class="btn-group">' +
+          (nextItem ? '<button type="button" class="btn btn-accent btn-xs" onclick="App.openNextQueuedWhatsApp(' + nextItem.daire_no + ')">Sıradakini Aç (Daire ' + nextItem.daire_no + ')</button>' : '<span class="badge badge-success">Tümü Tamamlandı</span>') +
+          (sentCnt > 0 ? '<button type="button" class="btn btn-outline btn-xs" onclick="App.resetWaQueue()">Sıfırla</button>' : '') +
+          '    </div>' +
+          '  </div>' +
+          '  <div class="wa-queue-list">' +
+          ov.list.slice(0, 8).map(function (x) {
+            const done = Boolean(sentMap[x.daire_no]);
+            return (
+              '<div class="wa-queue-row ' + (done ? 'done' : '') + '">' +
+              '  <span><strong>Daire ' + x.daire_no + '</strong> · ' + Utils.escapeHtml(x.sakin_adi) + ' (' + Utils.formatTL(x.overdueSum) + ')</span>' +
+              '  <button type="button" class="btn ' + (done ? 'btn-outline' : 'btn-primary') + ' btn-xs" onclick="App.openNextQueuedWhatsApp(' + x.daire_no + ')">' + (done ? 'Tekrar Aç' : 'WA Aç') + '</button>' +
+              '</div>'
+            );
+          }).join('') +
+          '  </div>' +
+          '</div>'
+        );
+      })() +
+      '    <div class="form-group"><label>Gönderilecek Daire / Sakin</label><select class="input-select" onchange="App.setWaSelectedApt(this.value)">' + aptOpts + '</select></div>' +
+      (selectedApt ? '<div class="muted small-txt" style="margin-bottom:8px;">Kayıtlı Telefon: <strong>' + (selectedApt.telefon ? Utils.escapeHtml(Utils.formatPhone(selectedApt.telefon)) : 'Kayıtlı değil — WhatsApp açılınca kişiyi seçebilirsiniz') + '</strong></div>' : '') +
+      '    <textarea id="wa-personal-textarea" rows="11" class="input-text">' + Utils.escapeHtml(waPersonalText) + '</textarea>' +
+      '    <div class="btn-group" style="margin-top:10px;">' +
+      '      <button class="btn btn-primary btn-sm" onclick="App.openDynamicWhatsApp(\'' + Utils.escapeJsAttr((selectedApt && selectedApt.telefon) || '') + '\', \'wa-personal-textarea\')">WhatsApp\'tan Kişiye Gönder</button>' +
+      '      <button class="btn btn-outline btn-sm" onclick="Utils.copyText(document.getElementById(\'wa-personal-textarea\').value, \'Şahsa özel mesaj\')">Mesajı Kopyala</button>' +
       '    </div>' +
-      '    <p class="muted small-txt" style="margin-top:10px;">Not: "Yazdır" penceresinde hedef olarak <strong>PDF Olarak Kaydet</strong> seçip kırtasiyeden veya yazıcıdan çıktı alabilirsiniz.</p>' +
+      '  </div>' +
+      '</div>' +
+
+      '<div class="card">' +
+      '  <div class="card-header"><div><h3>3. Mesaj Şablonlarını & Varsayılan Hukuki Notu Özelleştir</h3><p class="muted small-txt">Aşağıdaki metinleri kendi dilinize göre düzenleyip kaydedebilirsiniz. Süslü parantez içindeki etiketler her ay otomatik güncellenir.</p></div>' +
+      '    <button type="button" class="btn btn-outline btn-xs" onclick="App.resetWaTemplatesToDefault()">Varsayılana Sıfırla</button>' +
+      '  </div>' +
+      '  <div class="help-note-box" style="margin-top:0;margin-bottom:14px;"><strong>Kullanılabilir Otomatik Etiketler:</strong> <code>{SITE_ADI}</code> <code>{DONEM}</code> <code>{TARIH}</code> <code>{SON_ODEME_TARIHI}</code> <code>{KALEMLER}</code> <code>{DAIRE_BASI_TOPLAM}</code> <code>{TOPLAM_KASA}</code> <code>{ODEYEN_SAYISI}</code> <code>{TOPLAM_DAIRE}</code> <code>{IBAN}</code> <code>{HESAP_SAHIBI}</code> <code>{BANKA_ADI}</code> <code>{SITE_LINK}</code> <code>{HUKUKI_NOT}</code> · Özel mesajda ek olarak: <code>{SAKIN_ADI}</code> <code>{DAIRE_NO}</code> <code>{KALAN_BORC}</code> <code>{GECIKEN_BORC}</code> <code>{GECIKEN_DONEM_SAYISI}</code> <code>{KISISEL_LINK}</code> <code>{PIN}</code></div>' +
+      '  <form onsubmit="App.handleSaveSettings(event)">' +
+      '    <div class="form-group"><label>Varsayılan Gecikmeli Ödeme Hukuki Bilgilendirme Notu ({HUKUKI_NOT})</label><textarea name="WA_HUKUKI_NOT" rows="3" class="input-text">' + Utils.escapeHtml(curLegalNote) + '</textarea></div>' +
+      '    <div class="grid-2">' +
+      '      <div class="form-group"><label>Ortak Grup Mesajı Şablonu</label><textarea name="WA_ORTAK_SABLON" rows="9" class="input-text">' + Utils.escapeHtml(curGroupTpl) + '</textarea></div>' +
+      '      <div class="form-group"><label>Şahsa Özel Mesaj Şablonu</label><textarea name="WA_KISISEL_SABLON" rows="9" class="input-text">' + Utils.escapeHtml(curPersonalTpl) + '</textarea></div>' +
+      '    </div>' +
+      '    <button type="submit" class="btn btn-primary btn-sm">Şablonları ve Hukuki Notu Kaydet</button>' +
+      '  </form>' +
+      '</div>' +
+
+      '<div class="card">' +
+      '  <h3>4. Yazdırılabilir A4 Panolar & Kapı Altı QR Kartları</h3>' +
+      '  <p class="muted small-txt" style="margin:4px 0 12px;">Akıllı telefonu olmayan veya şifre girmekte zorlanan sakinler için tek tıkla PDF/yazıcı çıktıları:</p>' +
+      '  <div class="btn-group">' +
+      '    <button class="btn btn-primary btn-sm" onclick="App.printElevatorSummary()">Asansör Panosu A4 Gelir-Gider Özeti + Ortak QR</button>' +
+      '    <button class="btn btn-accent btn-sm" onclick="App.printAllDoorQrCards()">51 Daire Kapı Altı Kişisel QR + PIN Kartları (7 Sayfa A4)</button>' +
       '  </div>' +
       '</div>'
     );
@@ -634,37 +988,68 @@ window.UiAdmin = (function () {
 
     let staffHtml = '';
     if (isOwner) {
-      const staffRows = (dash.staffList || []).map(function (u) {
+      const switchCardsHtml = (dash.staffList || []).map(function (u) {
         const staffLink = baseUrl + '?st=' + encodeURIComponent(u.token || '');
+        const uPerms = u.yetkiler || {};
+        const isLockedRole = (u.rol === 'sahip' || u.rol === 'denetci');
+        const roleNote = u.rol === 'sahip'
+          ? 'Sistem Sahibi tüm 9 yetkiye daima sahiptir.'
+          : (u.rol === 'denetci'
+            ? 'Denetçi rolü KVKK ve denetim güvenliği gereği daima Salt Okunur çalışır (değişiklik yapamaz).'
+            : 'Aşağıdaki anahtarları (switch) açıp kapatarak bu kişinin tam olarak hangi bölümleri görüp işlem yapabileceğini belirleyin:');
+
+        const switchesGrid = isLockedRole ? '' : (
+          '<div class="perm-switch-grid">' +
+          (Utils.STAFF_PERMS || []).map(function (pm) {
+            const checked = Boolean(uPerms[pm.key]);
+            return (
+              '<label class="perm-switch-item ' + (checked ? 'is-on' : '') + '">' +
+              '  <div class="perm-switch-text"><strong>' + Utils.escapeHtml(pm.label) + '</strong><span>' + Utils.escapeHtml(pm.desc) + '</span></div>' +
+              '  <span class="switch-control">' +
+              '    <input type="checkbox" ' + (checked ? 'checked' : '') + ' onchange="App.handleToggleStaffPerm(\'' + Utils.escapeJsAttr(u.id) + '\', \'' + Utils.escapeJsAttr(u.rol) + '\', \'' + pm.key + '\', this.checked)">' +
+              '    <span class="switch-slider"></span>' +
+              '  </span>' +
+              '</label>'
+            );
+          }).join('') +
+          '</div>'
+        );
+
         return (
-          '<tr>' +
-          '  <td><strong>' + Utils.escapeHtml(u.ad_soyad) + '</strong><div class="muted small-txt">PIN: <code>' + Utils.escapeHtml(u.pin) + '</code></div></td>' +
-          '  <td><span class="badge badge-neutral">' + Utils.escapeHtml(u.rol.toUpperCase()) + '</span></td>' +
-          '  <td>' + (u.bitis_tarihi ? Utils.escapeHtml(u.bitis_tarihi) : 'Süresiz') + '</td>' +
-          '  <td>' + (u.aktif ? '<span class="badge badge-success">Aktif</span>' : '<span class="badge badge-danger">Pasif</span>') + '</td>' +
-          '  <td><div class="btn-group-wrap">' +
-          '    <button class="btn btn-outline btn-xs" onclick="Utils.copyText(\'' + Utils.escapeJsAttr(staffLink) + '\', \'Yetkili Giriş Linki\')">Link Kopyala</button>' +
-          '    <button class="btn btn-outline btn-xs" onclick="App.handleChangeStaffPin(\'' + Utils.escapeJsAttr(u.id) + '\', \'' + Utils.escapeJsAttr(u.ad_soyad) + '\', \'' + Utils.escapeJsAttr(u.rol) + '\')">PIN Değiştir</button>' +
-          (u.rol !== 'sahip' ? (
-            '    <button class="btn ' + (u.aktif ? 'btn-danger' : 'btn-primary') + ' btn-xs" onclick="App.handleToggleStaff(\'' + Utils.escapeHtml(u.id) + '\', ' + (!u.aktif) + ')">' + (u.aktif ? 'Yetkiyi Al' : 'Aktifleştir') + '</button>'
-          ) : '') +
-          '  </div></td>' +
-          '</tr>'
+          '<div class="staff-perm-card">' +
+          '  <div class="staff-perm-head">' +
+          '    <div>' +
+          '      <strong>' + Utils.escapeHtml(u.ad_soyad) + '</strong> ' +
+          '      <span class="badge badge-navy">' + Utils.escapeHtml(u.rol.toUpperCase()) + '</span> ' +
+          (u.aktif ? '<span class="badge badge-success">Aktif</span>' : '<span class="badge badge-danger">Pasif</span>') +
+          '      <div class="muted small-txt" style="margin-top:3px;">PIN: <code>' + Utils.escapeHtml(u.pin) + '</code> · Süre: ' + (u.bitis_tarihi ? Utils.escapeHtml(u.bitis_tarihi) : 'Süresiz') + '</div>' +
+          '    </div>' +
+          '    <div class="btn-group-wrap">' +
+          '      <button class="btn btn-outline btn-xs" onclick="Utils.copyText(\'' + Utils.escapeJsAttr(staffLink) + '\', \'Yetkili Giriş Linki\')">Link Kopyala</button>' +
+          '      <button class="btn btn-outline btn-xs" onclick="App.handleChangeStaffPin(\'' + Utils.escapeJsAttr(u.id) + '\', \'' + Utils.escapeJsAttr(u.ad_soyad) + '\', \'' + Utils.escapeJsAttr(u.rol) + '\')">PIN Değiştir</button>' +
+          (u.rol !== 'sahip' ? '<button class="btn ' + (u.aktif ? 'btn-danger' : 'btn-primary') + ' btn-xs" onclick="App.handleToggleStaff(\'' + Utils.escapeJsAttr(u.id) + '\', ' + (!u.aktif) + ')">' + (u.aktif ? 'Yetkiyi Al' : 'Aktifleştir') + '</button>' : '') +
+          '    </div>' +
+          '  </div>' +
+          '  <div class="muted small-txt" style="margin:6px 0 10px;">' + roleNote + '</div>' +
+          switchesGrid +
+          '</div>'
         );
       }).join('');
 
       staffHtml =
         '<div class="card">' +
-        '  <h3>Denetmen & Yetkili Yönetimi (Yalnızca Sistem Sahibi)</h3>' +
-        '  <p class="muted small-txt" style="margin-bottom:12px;">İstediğiniz komşuya süreli (örn. 7 günlük kurul incelemesi) veya süresiz salt-okunur <strong>Denetçi</strong> yetkisi verip dilediğiniz an tek tıkla geri alabilirsiniz.</p>' +
+        '  <h3>Kişi Bazlı Yetki Switch Yönetimi (Yalnızca Sistem Sahibi)</h3>' +
+        '  <p class="muted small-txt" style="margin:4px 0 14px;">Yönetici veya Görevlinin (Haydar Bey) hangi modülleri görüp işlem yapabileceğini tek dokunuşla açıp kapatabilirsiniz. Değişiklikler anında Google E-Tablo\'ya kaydedilir.</p>' +
+        switchCardsHtml +
+        '  <hr class="sep">' +
+        '  <h4 style="margin-bottom:8px;color:var(--navy-900);">Yeni Yetkili / Denetçi / Görevli Ekle</h4>' +
         '  <form class="form-grid-4" onsubmit="App.handleAddStaff(event)">' +
-        '    <input name="ad_soyad" type="text" class="input-text" placeholder="Ad Soyad (Örn: Ali Çopur)" required>' +
+        '    <input name="ad_soyad" type="text" class="input-text" placeholder="Ad Soyad (Örn: Ali Bey - Denetçi)" required>' +
         '    <select name="rol" class="input-select"><option value="denetci">Denetçi (Salt Okunur)</option><option value="yonetici">Yönetici</option><option value="gorevli">Görevli</option></select>' +
-        '    <input name="pin" type="text" maxlength="6" class="input-text" placeholder="PIN (Boş=Otomatik)">' +
-        '    <input name="bitis_tarihi" type="date" class="input-text" title="Boş bırakılırsa süresiz olur">' +
+        '    <input name="pin" type="text" maxlength="6" class="input-text" placeholder="PIN (Boşsa oto)">' +
+        '    <input name="bitis_tarihi" type="date" class="input-text" title="Boş bırakılırsa süresiz">' +
         '    <button type="submit" class="btn btn-primary">Yetkili Ekle</button>' +
         '  </form>' +
-        '  <div class="table-wrap" style="margin-top:14px;"><table class="data-table"><thead><tr><th>Yetkili</th><th>Rol</th><th>Geçerlilik</th><th>Durum</th><th>İşlem</th></tr></thead><tbody>' + staffRows + '</tbody></table></div>' +
         '</div>';
     }
 
@@ -1049,5 +1434,5 @@ window.UiAdmin = (function () {
     );
   }
 
-  return { renderAdminDashboard };
+  return { renderAdminDashboard, buildAutoPersonalWaMessage };
 })();

@@ -1,5 +1,5 @@
 window.Api = (function () {
-  const DEMO_KEY = 'aydinci_demo_db_v6_3';
+  const DEMO_KEY = 'aydinci_demo_db_v8';
   const API_OVERRIDE_KEY = 'aydinci_api_url_override_v5';
   const CACHE_KEY = 'aydinci_public_cache_v1';
 
@@ -104,6 +104,21 @@ window.Api = (function () {
       { donem: '2026-11', aidat_tutari: 750, isinma_tutari: 1450, demirbas_tutari: 0, demirbas_aciklama: '', son_odeme_gunu: '15', olusturma_tarihi: '2026-11-01 09:00:00' },
       { donem: '2026-10', aidat_tutari: 750, isinma_tutari: 850, demirbas_tutari: 250, demirbas_aciklama: 'Çatı oluk bakımı', son_odeme_gunu: '15', olusturma_tarihi: '2026-10-01 09:00:00' },
       { donem: '2026-09', aidat_tutari: 750, isinma_tutari: 0, demirbas_tutari: 0, demirbas_aciklama: '', son_odeme_gunu: '15', olusturma_tarihi: '2026-09-01 09:00:00' }
+    ];
+
+    const chargeItems = [
+      { id: 'KL-12-1', donem: '2026-12', kalem_turu: 'Aidat', gider_tipi: 'İşletme (Kiracı/Sakin)', aciklama: 'Aralık ayı sabit apartman aidatı', toplam_tutar: 38250, daire_basi_tutar: 750, bolunen_daire: 51, son_odeme_gunu: '15', ekleyen: 'Yönetim', olusturma_tarihi: '2026-11-29 09:00:00' },
+      { id: 'KL-12-2', donem: '2026-12', kalem_turu: 'Doğalgaz Faturası', gider_tipi: 'İşletme (Kiracı/Sakin)', aciklama: 'Merkezi kazan Aralık dönemi doğalgaz payı', toplam_tutar: 71380, daire_basi_tutar: 1400, bolunen_daire: 51, son_odeme_gunu: '15', ekleyen: 'Yönetim', olusturma_tarihi: '2026-11-29 09:05:00' },
+      { id: 'KL-12-3', donem: '2026-12', kalem_turu: 'Elektrik Faturası', gider_tipi: 'İşletme (Kiracı/Sakin)', aciklama: 'Ortak alan, asansör ve hidrofor elektriği', toplam_tutar: 8650, daire_basi_tutar: 170, bolunen_daire: 51, son_odeme_gunu: '15', ekleyen: 'Yönetim', olusturma_tarihi: '2026-11-29 09:06:00' },
+      { id: 'KL-12-4', donem: '2026-12', kalem_turu: 'Su Faturası', gider_tipi: 'İşletme (Kiracı/Sakin)', aciklama: 'Ortak alan ve bahçe su faturası', toplam_tutar: 4060, daire_basi_tutar: 80, bolunen_daire: 51, son_odeme_gunu: '15', ekleyen: 'Yönetim', olusturma_tarihi: '2026-11-29 09:07:00' },
+      { id: 'KL-11-1', donem: '2026-11', kalem_turu: 'Aidat', gider_tipi: 'İşletme (Kiracı/Sakin)', aciklama: 'Kasım ayı sabit apartman aidatı', toplam_tutar: 38250, daire_basi_tutar: 750, bolunen_daire: 51, son_odeme_gunu: '15', ekleyen: 'Yönetim', olusturma_tarihi: '2026-11-01 09:00:00' },
+      { id: 'KL-11-2', donem: '2026-11', kalem_turu: 'Doğalgaz Faturası', gider_tipi: 'İşletme (Kiracı/Sakin)', aciklama: 'Kasım dönemi merkezi doğalgaz faturası', toplam_tutar: 63720, daire_basi_tutar: 1250, bolunen_daire: 51, son_odeme_gunu: '15', ekleyen: 'Yönetim', olusturma_tarihi: '2026-11-01 09:05:00' },
+      { id: 'KL-11-3', donem: '2026-11', kalem_turu: 'Elektrik Faturası', gider_tipi: 'İşletme (Kiracı/Sakin)', aciklama: 'Ortak alan ve asansör elektrik faturası', toplam_tutar: 7130, daire_basi_tutar: 140, bolunen_daire: 51, son_odeme_gunu: '15', ekleyen: 'Yönetim', olusturma_tarihi: '2026-11-01 09:06:00' },
+      { id: 'KL-11-4', donem: '2026-11', kalem_turu: 'Su Faturası', gider_tipi: 'İşletme (Kiracı/Sakin)', aciklama: 'Ortak alan su faturası', toplam_tutar: 3040, daire_basi_tutar: 60, bolunen_daire: 51, son_odeme_gunu: '15', ekleyen: 'Yönetim', olusturma_tarihi: '2026-11-01 09:07:00' },
+      { id: 'KL-10-1', donem: '2026-10', kalem_turu: 'Aidat', gider_tipi: 'İşletme (Kiracı/Sakin)', aciklama: 'Ekim ayı sabit apartman aidatı', toplam_tutar: 38250, daire_basi_tutar: 750, bolunen_daire: 51, son_odeme_gunu: '15', ekleyen: 'Yönetim', olusturma_tarihi: '2026-10-01 09:00:00' },
+      { id: 'KL-10-2', donem: '2026-10', kalem_turu: 'Doğalgaz Faturası', gider_tipi: 'İşletme (Kiracı/Sakin)', aciklama: 'Ekim ayı ısınma başlangıç faturası', toplam_tutar: 43310, daire_basi_tutar: 850, bolunen_daire: 51, son_odeme_gunu: '15', ekleyen: 'Yönetim', olusturma_tarihi: '2026-10-01 09:05:00' },
+      { id: 'KL-10-3', donem: '2026-10', kalem_turu: 'Demirbaş', gider_tipi: 'Demirbaş (Ev Sahibi)', aciklama: 'Çatı oluk bakımı ve su yalıtımı', toplam_tutar: 12720, daire_basi_tutar: 250, bolunen_daire: 51, son_odeme_gunu: '15', ekleyen: 'Yönetim', olusturma_tarihi: '2026-10-01 09:08:00' },
+      { id: 'KL-09-1', donem: '2026-09', kalem_turu: 'Aidat', gider_tipi: 'İşletme (Kiracı/Sakin)', aciklama: 'Eylül ayı sabit apartman aidatı', toplam_tutar: 38250, daire_basi_tutar: 750, bolunen_daire: 51, son_odeme_gunu: '15', ekleyen: 'Yönetim', olusturma_tarihi: '2026-09-01 09:00:00' }
     ];
 
     const payments = [];
@@ -263,6 +278,9 @@ window.Api = (function () {
       ICRA_ESIK_AY: '3',
       GECIKME_TAZMINATI_ORANI: '5',
       YASAL_UYARI_METNI: '634 sayılı Kat Mülkiyeti Kanunu m. 20 uyarınca son ödeme tarihini geçen ortak gider borçları için aylık %5 gecikme tazminatı ve yönetimce belirlenen süre (3 dönem) sonunda yasal icra takibi başlatma hakkı saklıdır.',
+      WA_HUKUKI_NOT: Utils.DEFAULT_WA_LEGAL_NOTE,
+      WA_ORTAK_SABLON: Utils.DEFAULT_WA_GROUP_TEMPLATE,
+      WA_KISISEL_SABLON: Utils.DEFAULT_WA_PERSONAL_TEMPLATE,
       IBAN: 'TR00 0000 0000 0000 0000 0000 00',
       HESAP_SAHIBI: 'Aydıncı Sitesi Yönetimi',
       BANKA_ADI: 'Ziraat Bankası (Örnek)',
@@ -295,7 +313,7 @@ window.Api = (function () {
       { device_id: 'DEV-DEMO-ANON', daire_no: '', sakin_adi: '', rol_tipi: 'ziyaretci', platform: 'Android', pwa_kurulu: true, ntfy_kurulu: true, ilk_gorulme: '2026-11-30 16:00:00', kurulum_tarihi: '2026-11-30 16:02:00', son_gorulme: '2026-11-30 16:02:00', giris_sayisi: 1 }
     ];
 
-    const db = { apartments, periods, payments, expenses, bankStatements, plannedWorks, complaints, polls, votes, documents, announcements, staffList, settings, logs, usageLogs };
+    const db = { apartments, periods, chargeItems, payments, expenses, bankStatements, plannedWorks, complaints, polls, votes, documents, announcements, staffList, settings, logs, usageLogs };
     saveDemoDb(db);
     return db;
   }
@@ -313,7 +331,10 @@ window.Api = (function () {
     const p = payload || {};
 
     if (action === 'public_data') {
-      const periods = db.periods.slice().sort(function (a, b) { return b.donem.localeCompare(a.donem); });
+      const chargeItems = (db.chargeItems || []).slice();
+      const periods = db.periods.slice().sort(function (a, b) { return b.donem.localeCompare(a.donem); }).map(function (per) {
+        return Object.assign({}, per, { kalemler: chargeItems.filter(function (ci) { return ci.donem === per.donem; }) });
+      });
       const curM = Utils.currentMonthKey();
       const activeDonem = p.donem || (periods.some(function (x) { return x.donem === curM; }) ? curM : (periods[0] ? periods[0].donem : curM));
       const approved = db.payments.filter(function (o) { return o.durum === 'onaylandi'; });
@@ -488,7 +509,12 @@ window.Api = (function () {
     if (action === 'resident_login') {
       const auth = findDemoResident();
       const d = auth.daire;
-      const periods = db.periods.slice().sort(function (a, b) { return b.donem.localeCompare(a.donem); });
+      const chargeItems = (db.chargeItems || []).slice().sort(function (a, b) {
+        return b.donem.localeCompare(a.donem) || String(b.olusturma_tarihi).localeCompare(String(a.olusturma_tarihi));
+      });
+      const periods = db.periods.slice().sort(function (a, b) { return b.donem.localeCompare(a.donem); }).map(function (per) {
+        return Object.assign({}, per, { kalemler: chargeItems.filter(function (ci) { return ci.donem === per.donem; }) });
+      });
       const myPays = db.payments.filter(function (o) { return o.daire_no === d.daire_no; });
       let toplamTahakkuk = d.muaf ? 0 : Number(d.onceki_devir_borc || 0);
       const ledger = periods.map(function (per) {
@@ -503,7 +529,8 @@ window.Api = (function () {
           donem: per.donem, aidat, isinma, demirbas,
           demirbas_aciklama: per.demirbas_aciklama || '',
           son_odeme_gunu: per.son_odeme_gunu || '15',
-          toplam_borc: borc, odenen, kalan: Math.max(0, borc - odenen)
+          toplam_borc: borc, odenen, kalan: Math.max(0, borc - odenen),
+          kalemler: d.muaf ? [] : (db.chargeItems || []).filter(function (ci) { return ci.donem === per.donem; })
         };
       });
       const toplamOdenen = myPays.filter(function (o) { return o.durum === 'onaylandi'; })
@@ -578,13 +605,41 @@ window.Api = (function () {
       return { voted: true };
     }
 
-    function findDemoStaff(allowed) {
+    function demoDefaultPerms(rol) {
+      const out = {};
+      (Utils.STAFF_PERMS || []).forEach(function (pm) {
+        if (rol === 'sahip' || rol === 'yonetici') out[pm.key] = true;
+        else if (rol === 'gorevli') out[pm.key] = (pm.key === 'ariza_takip');
+        else out[pm.key] = false;
+      });
+      return out;
+    }
+
+    function resolveDemoPerms(s) {
+      const base = demoDefaultPerms(s.rol);
+      if (s.rol === 'sahip' || s.rol === 'denetci') return base;
+      if (s.yetkiler && typeof s.yetkiler === 'object') {
+        Object.keys(base).forEach(function (k) {
+          if (s.yetkiler[k] !== undefined) base[k] = Boolean(s.yetkiler[k]);
+        });
+      }
+      return base;
+    }
+
+    function findDemoStaff(allowed, requiredPerm) {
       let s = null;
       if (p.staff_token) s = db.staffList.find(function (x) { return x.token === p.staff_token; });
       else if (p.staff_pin) s = db.staffList.find(function (x) { return String(x.pin) === String(p.staff_pin); });
       if (!s || !s.aktif) throw new Error('Yetkili PIN/kodu geçersiz. (Demo: Sahip 2828, Yönetici 5151, Denetçi 3333, Görevli 0051)');
       if (s.bitis_tarihi && new Date(s.bitis_tarihi + 'T23:59:59').getTime() < Date.now()) {
         throw new Error('Yetki süreniz dolmuştur.');
+      }
+      const perms = resolveDemoPerms(s);
+      s.yetkiler = perms;
+      if (requiredPerm) {
+        if (s.rol === 'sahip') return s;
+        if (s.rol === 'denetci' || !perms[requiredPerm]) throw new Error('Bu işlem için yetkiniz kapalı. Sistem sahibinden açılmasını isteyebilirsiniz.');
+        return s;
       }
       if (allowed && allowed.indexOf(s.rol) === -1) throw new Error('Bu işlem için yetkiniz yok.');
       return s;
@@ -594,15 +649,26 @@ window.Api = (function () {
       const s = findDemoStaff(['sahip', 'yonetici', 'denetci', 'gorevli']);
       demoLog(db, s.ad_soyad, s.rol, 'YETKILI_GIRIS', 'Panele giriş yapıldı.');
       saveDemoDb(db);
-      return { id: s.id, ad_soyad: s.ad_soyad, rol: s.rol, token: s.token, bitis_tarihi: s.bitis_tarihi || '' };
+      return { id: s.id, ad_soyad: s.ad_soyad, rol: s.rol, token: s.token, bitis_tarihi: s.bitis_tarihi || '', yetkiler: s.yetkiler };
     }
 
     if (action === 'admin_dashboard') {
       const s = findDemoStaff(['sahip', 'yonetici', 'denetci', 'gorevli']);
-      if (s.rol === 'gorevli') {
-        return { staff: s, complaints: db.complaints.slice().reverse(), ntfy_yonetim_topic: db.settings.NTFY_YONETIM_TOPIC || '' };
+      const perms = s.yetkiler;
+      const hasAnyOther = Object.keys(perms).some(function (k) { return k !== 'ariza_takip' && perms[k]; });
+      if (s.rol === 'gorevli' && !hasAnyOther) {
+        return {
+          staff: Object.assign({}, s, { yetkiler: perms }),
+          complaints: perms.ariza_takip ? db.complaints.slice().reverse() : [],
+          ntfy_yonetim_topic: db.settings.NTFY_YONETIM_TOPIC || ''
+        };
       }
-      const periods = db.periods.slice().sort(function (a, b) { return b.donem.localeCompare(a.donem); });
+      const chargeItems = (db.chargeItems || []).slice().sort(function (a, b) {
+        return b.donem.localeCompare(a.donem) || String(b.olusturma_tarihi).localeCompare(String(a.olusturma_tarihi));
+      });
+      const periods = db.periods.slice().sort(function (a, b) { return b.donem.localeCompare(a.donem); }).map(function (per) {
+        return Object.assign({}, per, { kalemler: chargeItems.filter(function (ci) { return ci.donem === per.donem; }) });
+      });
       const approved = db.payments.filter(function (o) { return o.durum === 'onaylandi'; });
       const totalPer = periods.reduce(function (sum, per) {
         return sum + Number(per.aidat_tutari || 0) + Number(per.isinma_tutari || 0) + Number(per.demirbas_tutari || 0);
@@ -618,43 +684,143 @@ window.Api = (function () {
             .reduce(function (sum, o) { return sum + Number(o.tutar || 0); }, 0);
         });
         return Object.assign({}, d, {
-          telefon: s.rol === 'denetci' ? '' : (d.telefon || ''),
-          ev_sahibi_tel: s.rol === 'denetci' ? '' : (d.ev_sahibi_tel || ''),
-          pin: s.rol === 'denetci' ? '****' : d.pin,
-          token: s.rol === 'denetci' ? '' : d.token,
-          ev_sahibi_token: s.rol === 'denetci' ? '' : d.ev_sahibi_token,
+          telefon: (s.rol === 'denetci' || !(perms.telefon_daire || perms.wp_yazdir || perms.odeme_isle)) ? '' : (d.telefon || ''),
+          ev_sahibi_tel: (s.rol === 'denetci' || !perms.telefon_daire) ? '' : (d.ev_sahibi_tel || ''),
+          pin: (s.rol === 'denetci' || !(perms.telefon_daire || perms.wp_yazdir)) ? '****' : d.pin,
+          token: (s.rol === 'denetci' || !(perms.telefon_daire || perms.wp_yazdir)) ? '' : d.token,
+          ev_sahibi_token: (s.rol === 'denetci' || !perms.telefon_daire) ? '' : d.ev_sahibi_token,
           toplam_borc: toplamBorc, toplam_odenen: toplamOdenen,
           kalan_borc: Math.max(0, toplamBorc - toplamOdenen),
           donem_odemeleri: donemOdemeleri
         });
       });
-      const safeSettings = s.rol === 'denetci'
-        ? { SITE_ADI: db.settings.SITE_ADI, IBAN: db.settings.IBAN, HESAP_SAHIBI: db.settings.HESAP_SAHIBI, SON_ODEME_GUNU: db.settings.SON_ODEME_GUNU, ICRA_ESIK_AY: db.settings.ICRA_ESIK_AY }
+      const safeSettings = (s.rol === 'denetci' || !perms.kurulum_tema)
+        ? {
+            SITE_ADI: db.settings.SITE_ADI, IBAN: db.settings.IBAN, HESAP_SAHIBI: db.settings.HESAP_SAHIBI,
+            BANKA_ADI: db.settings.BANKA_ADI, SON_ODEME_GUNU: db.settings.SON_ODEME_GUNU, ICRA_ESIK_AY: db.settings.ICRA_ESIK_AY,
+            PWA_URL: db.settings.PWA_URL || '', WA_HUKUKI_NOT: db.settings.WA_HUKUKI_NOT || '',
+            WA_ORTAK_SABLON: db.settings.WA_ORTAK_SABLON || '', WA_KISISEL_SABLON: db.settings.WA_KISISEL_SABLON || '',
+            GOREVLI_TEL: db.settings.GOREVLI_TEL || '',
+            NTFY_YONETIM_TOPIC: (perms.ariza_takip || perms.odeme_isle) ? (db.settings.NTFY_YONETIM_TOPIC || '') : ''
+          }
         : db.settings;
+      const canSeeFinance = (s.rol === 'sahip' || s.rol === 'denetci' || perms.odeme_isle || perms.tahakkuk_fatura || perms.telefon_daire || perms.wp_yazdir || perms.kurulum_tema);
       const res = {
-        staff: s, apartments, periods,
-        payments: db.payments.slice().reverse(),
-        expenses: db.expenses.slice().reverse(),
-        bankStatements: db.bankStatements.slice().reverse(),
+        staff: Object.assign({}, s, { yetkiler: perms }),
+        apartments: canSeeFinance ? apartments : [],
+        periods, chargeItems,
+        payments: canSeeFinance ? db.payments.slice().reverse() : [],
+        expenses: (canSeeFinance || perms.tahakkuk_fatura) ? db.expenses.slice().reverse() : [],
+        bankStatements: canSeeFinance ? db.bankStatements.slice().reverse() : [],
         plannedWorks: db.plannedWorks,
-        complaints: db.complaints.slice().reverse(),
+        complaints: (s.rol === 'denetci' || perms.ariza_takip || s.rol === 'sahip') ? db.complaints.slice().reverse() : [],
         polls: db.polls, documents: db.documents,
         announcements: (db.announcements || []).slice().sort(function (a, b) {
           if (Boolean(a.sabitli) !== Boolean(b.sabitli)) return a.sabitli ? -1 : 1;
           return String(b.tarih || '').localeCompare(String(a.tarih || ''));
         }),
-        logs: db.logs.slice(0, 150),
-        settings: safeSettings
+        logs: (s.rol === 'sahip' || s.rol === 'denetci' || perms.kurulum_tema) ? db.logs.slice(0, 150) : [],
+        settings: safeSettings,
+        ntfy_yonetim_topic: (perms.ariza_takip || perms.odeme_isle) ? (db.settings.NTFY_YONETIM_TOPIC || '') : ''
       };
-      if (s.rol === 'sahip' || s.rol === 'yonetici') {
+      if (s.rol === 'sahip' || perms.kurulum_tema) {
         res.usageLogs = (db.usageLogs || []).slice().sort(function (a, b) { return String(b.son_gorulme || '').localeCompare(String(a.son_gorulme || '')); });
       }
-      if (s.rol === 'sahip') res.staffList = db.staffList;
+      if (s.rol === 'sahip') {
+        res.staffList = db.staffList.map(function (u) { return Object.assign({}, u, { yetkiler: resolveDemoPerms(u) }); });
+      }
       return res;
     }
 
+
+    function syncDemoPeriodFromItems(donem, fallbackDueDay) {
+      if (!db.chargeItems) db.chargeItems = [];
+      const items = db.chargeItems.filter(function (ci) { return ci.donem === donem; });
+      let per = db.periods.find(function (x) { return x.donem === donem; });
+      if (!items.length) {
+        if (per) { per.aidat_tutari = 0; per.isinma_tutari = 0; per.demirbas_tutari = 0; per.demirbas_aciklama = ''; }
+        return { toplam: 0 };
+      }
+      let aidat = 0, faturalar = 0, demirbas = 0;
+      const notes = [];
+      let dueDay = String(fallbackDueDay || '');
+      items.forEach(function (it) {
+        const val = Number(it.daire_basi_tutar || 0);
+        const typ = String(it.kalem_turu || '').toLowerCase();
+        const gTip = String(it.gider_tipi || '').toLowerCase();
+        if (typ === 'aidat') aidat += val;
+        else if (typ.indexOf('demirba') !== -1 || gTip.indexOf('demirba') !== -1) {
+          demirbas += val;
+          notes.push(it.kalem_turu + (it.aciklama ? ' (' + it.aciklama + ')' : ''));
+        } else {
+          faturalar += val;
+          notes.push(it.kalem_turu + (it.aciklama ? ' (' + it.aciklama + ')' : ''));
+        }
+        if (!dueDay && it.son_odeme_gunu) dueDay = String(it.son_odeme_gunu);
+      });
+      if (!dueDay) dueDay = String(db.settings.SON_ODEME_GUNU || '15');
+      if (per) {
+        per.aidat_tutari = aidat; per.isinma_tutari = faturalar; per.demirbas_tutari = demirbas;
+        per.demirbas_aciklama = notes.slice(0, 4).join(' · '); per.son_odeme_gunu = dueDay;
+      } else {
+        db.periods.unshift({
+          donem: donem, aidat_tutari: aidat, isinma_tutari: faturalar,
+          demirbas_tutari: demirbas, demirbas_aciklama: notes.slice(0, 4).join(' · '),
+          son_odeme_gunu: dueDay, olusturma_tarihi: Utils.todayStr()
+        });
+      }
+      return { toplam: aidat + faturalar + demirbas };
+    }
+
+    if (action === 'admin_add_charge_item') {
+      const s = findDemoStaff(null, 'tahakkuk_fatura');
+      if (!db.chargeItems) db.chargeItems = [];
+      const flatCount = db.apartments.filter(function (d) { return !d.muaf; }).length || 51;
+      const rawType = String(p.kalem_turu || '').trim();
+      const customType = String(p.ozel_tur || '').trim();
+      const kalemTuru = (rawType === 'Diğer' && customType) ? customType : (rawType || 'Diğer');
+      const giderTipi = String(p.gider_tipi || (kalemTuru.toLowerCase().indexOf('demirba') !== -1 ? 'Demirbaş (Ev Sahibi)' : 'İşletme (Kiracı/Sakin)'));
+      const dueDay = String(p.son_odeme_gunu || db.settings.SON_ODEME_GUNU || '15');
+      let toplam = Number(p.toplam_tutar || 0);
+      let daireBasi = Number(p.daire_basi_tutar || 0);
+      if ((p.giris_modu || 'toplam') === 'toplam' && toplam > 0) daireBasi = Math.ceil(toplam / flatCount);
+      else if (daireBasi > 0) { daireBasi = Math.ceil(daireBasi); if (toplam <= 0) toplam = daireBasi * flatCount; }
+      else if (toplam > 0) daireBasi = Math.ceil(toplam / flatCount);
+      else throw new Error('Geçerli bir tutar giriniz.');
+      const id = 'KL-' + Date.now();
+      db.chargeItems.unshift({
+        id: id, donem: p.donem, kalem_turu: kalemTuru, gider_tipi: giderTipi,
+        aciklama: String(p.aciklama || '').trim(), toplam_tutar: toplam,
+        daire_basi_tutar: daireBasi, bolunen_daire: flatCount, son_odeme_gunu: dueDay,
+        ekleyen: s.ad_soyad, olusturma_tarihi: Utils.todayStr()
+      });
+      const synced = syncDemoPeriodFromItems(p.donem, dueDay);
+      if (p.gider_olarak_ekle) {
+        db.expenses.unshift({
+          id: 'GD-' + (Date.now() + 1), donem: p.donem, tarih: p.fatura_tarihi || Utils.todayStr(),
+          kategori: kalemTuru, gider_tipi: giderTipi,
+          aciklama: String(p.aciklama || '').trim() || (p.donem + ' ' + kalemTuru),
+          tutar: toplam, fatura_url: p.foto_base64 || '', kaydeden: s.ad_soyad, olusturma_tarihi: Utils.todayStr()
+        });
+      }
+      demoLog(db, s.ad_soyad, s.rol, 'KALEM_EKLE', p.donem + ' · ' + kalemTuru + ': ' + daireBasi + ' TL/daire');
+      saveDemoDb(db);
+      return { id: id, daire_basi_tutar: daireBasi, toplam_tutar: toplam, period_total: synced.toplam };
+    }
+
+    if (action === 'admin_delete_charge_item') {
+      const s = findDemoStaff(null, 'tahakkuk_fatura');
+      const item = (db.chargeItems || []).find(function (x) { return x.id === p.id; });
+      if (!item) throw new Error('Kalem bulunamadı.');
+      db.chargeItems = db.chargeItems.filter(function (x) { return x.id !== p.id; });
+      syncDemoPeriodFromItems(item.donem, item.son_odeme_gunu);
+      demoLog(db, s.ad_soyad, s.rol, 'KALEM_SIL', item.donem + ' · ' + item.kalem_turu);
+      saveDemoDb(db);
+      return { deleted: true };
+    }
+
     if (action === 'admin_create_period') {
-      const s = findDemoStaff(['sahip', 'yonetici']);
+      const s = findDemoStaff(null, 'tahakkuk_fatura');
       const idx = db.periods.findIndex(function (x) { return x.donem === p.donem; });
       const rec = {
         donem: p.donem, aidat_tutari: Number(p.aidat_tutari || 0),
@@ -669,7 +835,7 @@ window.Api = (function () {
     }
 
     if (action === 'admin_record_payment') {
-      const s = findDemoStaff(['sahip', 'yonetici']);
+      const s = findDemoStaff(null, 'odeme_isle');
       const id = 'OD-' + Date.now();
       db.payments.push({
         id, daire_no: Number(p.daire_no), donem: p.donem, tur: p.tur || 'Aidat + Isınma',
@@ -683,7 +849,7 @@ window.Api = (function () {
     }
 
     if (action === 'admin_update_payment_status') {
-      const s = findDemoStaff(['sahip', 'yonetici']);
+      const s = findDemoStaff(null, 'odeme_isle');
       const item = db.payments.find(function (o) { return o.id === p.id; });
       if (item) item.durum = p.durum;
       demoLog(db, s.ad_soyad, s.rol, 'ODEME_DURUM', p.id + ' -> ' + p.durum);
@@ -692,7 +858,7 @@ window.Api = (function () {
     }
 
     if (action === 'admin_delete_payment') {
-      const s = findDemoStaff(['sahip', 'yonetici']);
+      const s = findDemoStaff(null, 'odeme_sil');
       const item = db.payments.find(function (o) { return o.id === p.id; });
       db.payments = db.payments.filter(function (o) { return o.id !== p.id; });
       demoLog(db, s.ad_soyad, s.rol, 'ODEME_SIL', p.id + (item ? (' — Daire ' + item.daire_no + ' ' + item.tutar + ' TL') : ''));
@@ -701,7 +867,7 @@ window.Api = (function () {
     }
 
     if (action === 'admin_add_expense') {
-      const s = findDemoStaff(['sahip', 'yonetici']);
+      const s = findDemoStaff(null, 'tahakkuk_fatura');
       const id = 'GD-' + Date.now();
       db.expenses.unshift({
         id, donem: p.donem || Utils.currentMonthKey(), tarih: p.tarih || Utils.todayStr(),
@@ -709,13 +875,27 @@ window.Api = (function () {
         aciklama: p.aciklama || '', tutar: Number(p.tutar), fatura_url: p.foto_base64 || '',
         kaydeden: s.ad_soyad, olusturma_tarihi: Utils.todayStr()
       });
-      demoLog(db, s.ad_soyad, s.rol, 'GIDER_EKLE', p.kategori + ' - ' + p.tutar + ' TL');
+      let daireBasi = 0;
+      if (p.tahakkuka_bol) {
+        if (!db.chargeItems) db.chargeItems = [];
+        const flatCount = db.apartments.filter(function (d) { return !d.muaf; }).length || 51;
+        daireBasi = Math.ceil(Number(p.tutar) / flatCount);
+        const dueDay = String(db.settings.SON_ODEME_GUNU || '15');
+        db.chargeItems.unshift({
+          id: 'KL-' + (Date.now() + 1), donem: p.donem || Utils.currentMonthKey(), kalem_turu: p.kategori || 'Diğer',
+          gider_tipi: p.gider_tipi || 'İşletme (Kiracı/Sakin)', aciklama: p.aciklama || '',
+          toplam_tutar: Number(p.tutar), daire_basi_tutar: daireBasi, bolunen_daire: flatCount,
+          son_odeme_gunu: dueDay, ekleyen: s.ad_soyad, olusturma_tarihi: Utils.todayStr()
+        });
+        syncDemoPeriodFromItems(p.donem || Utils.currentMonthKey(), dueDay);
+      }
+      demoLog(db, s.ad_soyad, s.rol, 'GIDER_EKLE', p.kategori + ' - ' + p.tutar + ' TL' + (daireBasi ? ' (51 daireye bölündü: ' + daireBasi + ' TL)' : ''));
       saveDemoDb(db);
-      return { id };
+      return { id, daire_basi_tutar: daireBasi };
     }
 
     if (action === 'admin_delete_expense') {
-      const s = findDemoStaff(['sahip', 'yonetici']);
+      const s = findDemoStaff(null, 'tahakkuk_fatura');
       db.expenses = db.expenses.filter(function (g) { return g.id !== p.id; });
       demoLog(db, s.ad_soyad, s.rol, 'GIDER_SIL', p.id);
       saveDemoDb(db);
@@ -723,7 +903,7 @@ window.Api = (function () {
     }
 
     if (action === 'admin_add_bank_statement') {
-      const s = findDemoStaff(['sahip', 'yonetici']);
+      const s = findDemoStaff(null, 'tahakkuk_fatura');
       const id = 'EK-' + Date.now();
       db.bankStatements.unshift({
         id, donem: p.donem, banka_bakiyesi: Number(p.banka_bakiyesi || 0),
@@ -736,7 +916,7 @@ window.Api = (function () {
     }
 
     if (action === 'admin_save_plan') {
-      const s = findDemoStaff(['sahip', 'yonetici']);
+      const s = findDemoStaff(null, 'plan_anket');
       if (p.id) {
         const idx = db.plannedWorks.findIndex(function (x) { return x.id === p.id; });
         if (idx >= 0) db.plannedWorks[idx] = Object.assign(db.plannedWorks[idx], p);
@@ -749,7 +929,7 @@ window.Api = (function () {
     }
 
     if (action === 'admin_update_complaint') {
-      const s = findDemoStaff(['sahip', 'yonetici', 'gorevli']);
+      const s = findDemoStaff(null, 'ariza_takip');
       const c = db.complaints.find(function (x) { return x.id === p.id; });
       if (c) {
         c.durum = p.durum; c.yanit = p.yanit; c.yanitlayan = s.ad_soyad;
@@ -761,7 +941,7 @@ window.Api = (function () {
     }
 
     if (action === 'admin_save_poll') {
-      const s = findDemoStaff(['sahip', 'yonetici']);
+      const s = findDemoStaff(null, 'plan_anket');
       if (p.id && p.durum) {
         const item = db.polls.find(function (x) { return x.id === p.id; });
         if (item) item.durum = p.durum;
@@ -776,7 +956,7 @@ window.Api = (function () {
     }
 
     if (action === 'admin_add_document') {
-      const s = findDemoStaff(['sahip', 'yonetici']);
+      const s = findDemoStaff(null, 'plan_anket');
       db.documents.unshift({
         id: 'BG-' + Date.now(), tarih: p.tarih || Utils.todayStr(), kategori: p.kategori || 'Karar Defteri',
         baslik: p.baslik, ozet: p.ozet || '', belge_url: p.foto_base64 || p.belge_url || '', ekleyen: s.ad_soyad
@@ -786,7 +966,7 @@ window.Api = (function () {
     }
 
     if (action === 'admin_save_announcement') {
-      const s = findDemoStaff(['sahip', 'yonetici']);
+      const s = findDemoStaff(null, 'pano_duyuru');
       if (!db.announcements) db.announcements = [];
       if (p.id) {
         const item = db.announcements.find(function (x) { return x.id === p.id; });
@@ -817,7 +997,7 @@ window.Api = (function () {
     }
 
     if (action === 'admin_delete_announcement') {
-      const s = findDemoStaff(['sahip', 'yonetici']);
+      const s = findDemoStaff(null, 'pano_duyuru');
       db.announcements = (db.announcements || []).filter(function (x) { return x.id !== p.id; });
       demoLog(db, s.ad_soyad, s.rol, 'PANO_SIL', p.id);
       saveDemoDb(db);
@@ -825,7 +1005,7 @@ window.Api = (function () {
     }
 
     if (action === 'admin_update_apartment') {
-      const s = findDemoStaff(['sahip', 'yonetici']);
+      const s = findDemoStaff(null, 'telefon_daire');
       const d = db.apartments.find(function (x) { return x.daire_no === Number(p.daire_no); });
       if (d) {
         if (p.sakin_adi !== undefined) d.sakin_adi = String(p.sakin_adi).trim();
@@ -840,7 +1020,7 @@ window.Api = (function () {
     }
 
     if (action === 'admin_bulk_update_phones') {
-      const s = findDemoStaff(['sahip', 'yonetici']);
+      const s = findDemoStaff(null, 'telefon_daire');
       const items = Array.isArray(p.items) ? p.items : [];
       let cnt = 0;
       items.forEach(function (it) {
@@ -856,7 +1036,7 @@ window.Api = (function () {
     }
 
     if (action === 'admin_regenerate_token') {
-      const s = findDemoStaff(['sahip', 'yonetici']);
+      const s = findDemoStaff(null, 'telefon_daire');
       const d = db.apartments.find(function (x) { return x.daire_no === Number(p.daire_no); });
       if (d) {
         d.pin = String(Math.floor(1000 + Math.random() * 9000));
@@ -870,7 +1050,9 @@ window.Api = (function () {
     }
 
     if (action === 'owner_save_settings') {
-      const s = findDemoStaff(['sahip', 'yonetici']);
+      const uKeys = Object.keys(p.settings || {});
+      const onlyWa = uKeys.length > 0 && uKeys.every(function (k) { return k === 'WA_HUKUKI_NOT' || k === 'WA_ORTAK_SABLON' || k === 'WA_KISISEL_SABLON'; });
+      const s = findDemoStaff(null, onlyWa ? 'wp_yazdir' : 'kurulum_tema');
       Object.assign(db.settings, p.settings || {});
       demoLog(db, s.ad_soyad, s.rol, 'AYAR_GUNCELLE', Object.keys(p.settings || {}).join(', '));
       saveDemoDb(db);
@@ -886,15 +1068,20 @@ window.Api = (function () {
           if (p.pin) item.pin = p.pin;
           if (p.bitis_tarihi !== undefined) item.bitis_tarihi = p.bitis_tarihi;
           if (p.regenerate_token) item.token = 'st-' + Math.random().toString(36).slice(2, 14);
+          if (p.yetkiler && typeof p.yetkiler === 'object' && item.rol !== 'sahip' && item.rol !== 'denetci') {
+            item.yetkiler = Object.assign({}, resolveDemoPerms(item), p.yetkiler);
+          }
         }
       } else {
+        const newRol = p.rol || 'denetci';
         db.staffList.push({
-          id: 'Y-' + (p.rol || 'denetci').toUpperCase() + '-' + Date.now(),
-          ad_soyad: p.ad_soyad || 'Denetçi', rol: p.rol || 'denetci',
+          id: 'Y-' + newRol.toUpperCase() + '-' + Date.now(),
+          ad_soyad: p.ad_soyad || 'Denetçi', rol: newRol,
           pin: p.pin || String(Math.floor(1000 + Math.random() * 9000)),
           token: 'st-' + Math.random().toString(36).slice(2, 14),
           aktif: true, bitis_tarihi: p.bitis_tarihi || '', ekleyen: s.ad_soyad,
-          olusturma_tarihi: Utils.todayStr()
+          olusturma_tarihi: Utils.todayStr(),
+          yetkiler: (p.yetkiler && typeof p.yetkiler === 'object') ? p.yetkiler : demoDefaultPerms(newRol)
         });
       }
       demoLog(db, s.ad_soyad, 'sahip', 'YETKILI_KAYIT', p.ad_soyad || p.id);
@@ -914,7 +1101,7 @@ window.Api = (function () {
 
 
     if (action === 'owner_upload_logo') {
-      const s = findDemoStaff(['sahip', 'yonetici']);
+      const s = findDemoStaff(null, 'kurulum_tema');
       db.settings.OZEL_LOGO_URL = p.foto_base64 || '';
       db.settings.LOGO_KODU = 'ozel';
       demoLog(db, s.ad_soyad, s.rol, 'LOGO_YUKLE', 'Özel site logosu yüklendi.');
@@ -923,12 +1110,12 @@ window.Api = (function () {
     }
 
     if (action === 'admin_test_ntfy') {
-      findDemoStaff(['sahip', 'yonetici']);
+      findDemoStaff(null, 'kurulum_tema');
       return { sent: true, demo: true };
     }
 
     if (action === 'admin_send_ntfy_reminder') {
-      const s = findDemoStaff(['sahip', 'yonetici']);
+      const s = findDemoStaff(null, 'odeme_isle');
       const mod = p.mod || 'genel';
       let cnt = 1;
       if (mod === 'gecikenler') {

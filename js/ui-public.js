@@ -169,9 +169,11 @@ window.UiPublic = (function () {
       (activePeriodObj ? (
         '    <div class="hero-fee-info">' +
         '      <span><strong>' + Utils.formatPeriod(data.activeDonem) + ' Daire Payı:</strong> ' +
-        '      Aidat ' + Utils.formatTL(activePeriodObj.aidat_tutari) +
-        (Number(activePeriodObj.isinma_tutari) > 0 ? ' + Isınma ' + Utils.formatTL(activePeriodObj.isinma_tutari) : '') +
-        (Number(activePeriodObj.demirbas_tutari) > 0 ? ' + Ek Gider ' + Utils.formatTL(activePeriodObj.demirbas_tutari) : '') +
+        ((activePeriodObj.kalemler && activePeriodObj.kalemler.length)
+          ? activePeriodObj.kalemler.map(function (k) { return Utils.escapeHtml(k.kalem_turu) + ' ' + Utils.formatTL(k.daire_basi_tutar); }).join(' + ')
+          : ('Aidat ' + Utils.formatTL(activePeriodObj.aidat_tutari) +
+             (Number(activePeriodObj.isinma_tutari) > 0 ? ' + Ortak Fatura ' + Utils.formatTL(activePeriodObj.isinma_tutari) : '') +
+             (Number(activePeriodObj.demirbas_tutari) > 0 ? ' + Demirbaş ' + Utils.formatTL(activePeriodObj.demirbas_tutari) : ''))) +
         ' = <strong>' + Utils.formatTL(perTotalApt) + '</strong> · Son gün: Ayın ' + Utils.escapeHtml(activePeriodObj.son_odeme_gunu || cfg.son_odeme_gunu) + '\'i</span>' +
         '    </div>'
       ) : '<div></div>') +
@@ -218,6 +220,29 @@ window.UiPublic = (function () {
           );
         }
         return '';
+      })() +
+
+      // 2c. KURULUM DURUMU KARTI (Yalnızca 3 adım tamamlanmadıysa ana sayfada görünür; tamamlanınca kaybolur)
+      (function () {
+        if (!cfg.ntfy_aktif || !cfg.ntfy_zorunlu || !cfg.ntfy_sakin_topic) return '';
+        const pr = App.getSetupProgress();
+        if (pr.allDone) return '';
+        return (
+          '<div class="setup-status-card">' +
+          '  <div class="setup-status-top">' +
+          '    <div>' +
+          '      <h4>Uygulama & Bildirim Kurulumu (' + pr.doneCount + '/3 Tamamlandı)</h4>' +
+          '      <p class="muted small-txt">Uygulamayı ana ekranınıza ekleyip bildirim modülünü bağladığınızda tüm duyuru, fatura ve kesintiler cebinize anında ulaşır.</p>' +
+          '    </div>' +
+          '    <button class="btn btn-accent btn-sm" onclick="App.openSetupGuide()">Kurulumu Tamamla →</button>' +
+          '  </div>' +
+          '  <div class="setup-mini-pills">' +
+          '    <button type="button" class="setup-mini-pill ' + (pr.s1 ? 'done' : '') + '" onclick="App.openSetupGuide(1)">' + (pr.s1 ? '✓' : '1') + ' Ana Ekrana Ekle</button>' +
+          '    <button type="button" class="setup-mini-pill ' + (pr.s2 ? 'done' : '') + '" onclick="App.openSetupGuide(2)">' + (pr.s2 ? '✓' : '2') + ' Bildirim İndir (ntfy)</button>' +
+          '    <button type="button" class="setup-mini-pill ' + (pr.s3 ? 'done' : '') + '" onclick="App.openSetupGuide(3)">' + (pr.s3 ? '✓' : '3') + ' Kanalı Bağla & Bitir</button>' +
+          '  </div>' +
+          '</div>'
+        );
       })() +
 
       // 3. ANA İŞLEM MENÜSÜ — Tek Tip Tonlama, Nefes Alan 2x3 Kılavuz Kutuları
@@ -308,16 +333,7 @@ window.UiPublic = (function () {
       '  </div>' +
       '</section>' +
 
-      // 4b. GÖMÜLÜ BİNA TAKVİMİ ÖNİZLEME ŞERİDİ
-      '<section class="page-section">' +
-      '  <div class="card">' +
-      '    <div class="card-header">' +
-      '      <div><h3>Bina Takvimi & Yaklaşan Tarihler</h3><p class="muted small-txt">Son ödeme günleri, bakım çalışmaları, anketler ve bina etkinlikleri</p></div>' +
-      '      <button class="btn btn-outline btn-sm" onclick="App.switchTab(\'takvim\')">' + Utils.icon('calendar', 'ico-xs') + ' Tam Takvimi Aç</button>' +
-      '    </div>' +
-      renderUpcomingEventsStrip(data) +
-      '  </div>' +
-      '</section>' +
+
 
       // 5. DENGELİ 2 SÜTUNLU ALT ÖZET (Bina Panosu Listesi + Gelir/Gider Grafiği)
       '<section class="page-section section-bordered">' +
@@ -354,6 +370,33 @@ window.UiPublic = (function () {
       '      </div>' +
       renderBarChart(data.monthlySeries) +
       '    </div>' +
+      '  </div>' +
+      '</section>' +
+
+      // 6. YARDIMCI ARAÇLAR, YENİDEN KURULUM & İKİNCİ PLANDA TAKVİM
+      '<section class="page-section">' +
+      '  <div class="helper-tools-card">' +
+      '    <div class="helper-tools-row">' +
+      '      <div>' +
+      '        <h4>Uygulama Kısayolu & Bildirim Kurulumu</h4>' +
+      '        <p class="muted small-txt">Uygulamayı telefonunuzun ana ekranına ekleyin veya bildirim uygulamasını (ntfy) sildiyseniz / yeni telefona geçtiyseniz buradan yeniden bağlayın.</p>' +
+      '      </div>' +
+      '      <div class="btn-group">' +
+      '        <button class="btn btn-primary btn-sm" onclick="App.openSetupGuide(1)">' + Utils.icon('download', 'ico-xs') + ' 3 Adımlı Kurulum Rehberi</button>' +
+      '        <button class="btn btn-outline btn-sm" onclick="App.openSetupGuide(2)">' + Utils.icon('bell', 'ico-xs') + ' Bildirim Kur / Yenile (ntfy)</button>' +
+      '      </div>' +
+      '    </div>' +
+
+      '    <details class="secondary-calendar-accordion">' +
+      '      <summary>' + Utils.icon('calendar', 'ico-xs') + ' <span>İsteğe Bağlı: Bina Takvimi & Telefon Takvimine Abone Ol</span><span class="muted small-txt" style="margin-left:auto;">Aç / Kapat</span></summary>' +
+      '      <div class="secondary-cal-body">' +
+      renderUpcomingEventsStrip(data) +
+      '        <div class="btn-group" style="margin-top:12px;">' +
+      '          <button class="btn btn-outline btn-sm" onclick="App.switchTab(\'takvim\')">Site İçi Tam Takvimi Aç</button>' +
+      '          <button class="btn btn-outline btn-sm" onclick="App.openNotifySetupModal()">Google / Apple Takvime Abone Ol</button>' +
+      '        </div>' +
+      '      </div>' +
+      '    </details>' +
       '  </div>' +
       '</section>'
     );
@@ -986,63 +1029,322 @@ window.UiPublic = (function () {
     );
   }
 
+  const BRAND_SVGS = {
+    android: '<svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M17.6 9.48l1.84-3.18c.16-.31.04-.69-.26-.85a.637.637 0 00-.83.22l-1.88 3.24a11.463 11.463 0 00-8.94 0L5.65 5.67a.643.643 0 00-.87-.2c-.28.18-.37.54-.22.83L6.4 9.48A10.78 10.78 0 001 18h22a10.78 10.78 0 00-5.4-8.52zM7 15.25a1.25 1.25 0 110-2.5 1.25 1.25 0 010 2.5zm10 0a1.25 1.25 0 110-2.5 1.25 1.25 0 010 2.5z"/></svg>',
+    apple:   '<svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M15.97 6.33c.64-.78 1.08-1.86.96-2.94-.93.04-2.06.62-2.72 1.4-.58.68-1.1 1.79-.96 2.84 1.04.08 2.09-.52 2.72-1.3z"/></svg>',
+    shareIos:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12v8a2 2 0 002 2h12a2 2 0 002-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg>'
+  };
+
   function renderMandatoryNtfyModal(pub) {
     const cfg = (pub && pub.settings) || {};
+    const siteName = cfg.site_adi || 'Aydıncı Sitesi';
     const os = Utils.detectOS();
+    const inApp = Utils.isInAppBrowser();
     const topic = cfg.ntfy_sakin_topic || '';
     const deepLink = topic ? ('ntfy://ntfy.sh/' + encodeURIComponent(topic)) : '';
-    const webLink = topic ? ('https://ntfy.sh/' + encodeURIComponent(topic)) : '';
 
-    let storeBtn = '';
-    if (os === 'ios') {
-      storeBtn = '<a class="btn btn-primary btn-block" target="_blank" rel="noopener" href="https://apps.apple.com/app/ntfy/id1625396347" onclick="App.markNtfyStep(1)">App Store\'dan Bildirim Modülünü İndir (ntfy — Ücretsiz)</a>';
-    } else if (os === 'android') {
-      storeBtn = '<a class="btn btn-primary btn-block" target="_blank" rel="noopener" href="https://play.google.com/store/apps/details?id=io.heckel.ntfy" onclick="App.markNtfyStep(1)">Google Play\'den Bildirim Modülünü İndir (ntfy — Ücretsiz)</a>';
-    } else {
-      storeBtn =
-        '<div class="btn-group">' +
-        '  <a class="btn btn-outline btn-sm" target="_blank" rel="noopener" href="https://play.google.com/store/apps/details?id=io.heckel.ntfy" onclick="App.markNtfyStep(1)">Android (Google Play)</a>' +
-        '  <a class="btn btn-outline btn-sm" target="_blank" rel="noopener" href="https://apps.apple.com/app/ntfy/id1625396347" onclick="App.markNtfyStep(1)">iPhone (App Store)</a>' +
-        '  <a class="btn btn-outline btn-sm" target="_blank" rel="noopener" href="' + Utils.escapeHtml(webLink) + '" onclick="App.markNtfyStep(1)">Bilgisayardan İzle</a>' +
+    const pr = App.getSetupProgress();
+    const activeStep = Number(App.state.setupStep || pr.nextStep || 1);
+    const guideOs = App.state.installGuideOs || (os === 'android' ? 'android' : 'ios');
+    const iosStep = Number(App.state.iosGuideStep || 1);
+    const hasNativePrompt = Boolean(App.state.deferredInstallPrompt);
+    const logoSmall = Themes.getLogoHtml(cfg.logo_kodu, cfg.tema_kodu, cfg.ozel_logo_url, 34);
+
+    // 3-Step Horizontal Stepper Bar
+    const stepperHtml =
+      '<div class="wizard-stepper">' +
+      '  <button type="button" class="wiz-tab ' + (activeStep === 1 ? 'active' : '') + (pr.s1 ? ' done' : '') + '" onclick="App.setSetupStep(1)">' +
+      '    <span class="wiz-num">' + (pr.s1 ? '✓' : '1') + '</span><span>Uygulamayı Kur</span>' +
+      '  </button>' +
+      '  <button type="button" class="wiz-tab ' + (activeStep === 2 ? 'active' : '') + (pr.s2 ? ' done' : '') + '" onclick="App.setSetupStep(2)">' +
+      '    <span class="wiz-num">' + (pr.s2 ? '✓' : '2') + '</span><span>Bildirim İndir</span>' +
+      '  </button>' +
+      '  <button type="button" class="wiz-tab ' + (activeStep === 3 ? 'active' : '') + (pr.s3 ? ' done' : '') + '" onclick="App.setSetupStep(3)">' +
+      '    <span class="wiz-num">' + (pr.s3 ? '✓' : '3') + '</span><span>Bağla & Bitir</span>' +
+      '  </button>' +
+      '</div>';
+
+    let stepBody = '';
+
+    // ===== STEP 1: ANA EKRANA EKLE (PWA INSTALLATION) =====
+    if (activeStep === 1) {
+      let deviceArea = '';
+      if (pr.s1 && App.isStandaloneMode()) {
+        deviceArea =
+          '<div class="step-done-banner">' +
+          '  <strong>Harika! Uygulamayı zaten ana ekranınızdan açtınız.</strong>' +
+          '  <p class="muted small-txt" style="margin:4px 0 12px;">1. adım otomatik tamamlandı. Şimdi bildirim kurulumu için 2. adıma geçebilirsiniz.</p>' +
+          '  <button type="button" class="btn btn-primary btn-block" onclick="App.setSetupStep(2)">2. Adıma Geç (Bildirim Modülü) →</button>' +
+          '</div>';
+      } else {
+        const osSwitcher =
+          '<div class="chip-group" style="margin-bottom:12px;justify-content:center;">' +
+          '  <button type="button" class="chip ' + (guideOs === 'ios' ? 'active' : '') + '" onclick="App.setInstallGuideOs(\'ios\')">iPhone / iPad (iOS)</button>' +
+          '  <button type="button" class="chip ' + (guideOs === 'android' ? 'active' : '') + '" onclick="App.setInstallGuideOs(\'android\')">Android Telefon</button>' +
+          '</div>';
+
+        if (guideOs === 'android') {
+          deviceArea =
+            osSwitcher +
+            (hasNativePrompt ? (
+              '<div class="install-native-box">' +
+              '  <div class="store-ico store-ico-android" style="margin:0 auto 10px;">' + BRAND_SVGS.android + '</div>' +
+              '  <h4>Android Tek Dokunuşla Kurulum Hazır</h4>' +
+              '  <p class="muted small-txt" style="margin:5px 0 12px;">Aşağıdaki düğmeye bastığınızda <strong>' + Utils.escapeHtml(siteName) + '</strong> telefonunuzun ana ekranına uygulama simgesi olarak eklenir.</p>' +
+              '  <button type="button" class="btn btn-primary btn-lg btn-block" onclick="App.triggerAndroidInstall()">Ana Ekrana Otomatik Ekle</button>' +
+              '</div>'
+            ) : (
+              '<div class="onboard-steps" style="margin-bottom:12px;">' +
+              '  <div class="onboard-step"><span class="step-badge">1</span><div><strong>Chrome Sağ Üstteki Üç Noktaya (⋮) Dokunun</strong><p class="muted small-txt">Tarayıcının sağ üst köşesindeki <strong>⋮</strong> menüsünü açın.</p></div></div>' +
+              '  <div class="onboard-step"><span class="step-badge">2</span><div><strong>"Uygulamayı yükle" veya "Ana ekrana ekle" Seçin</strong><p class="muted small-txt">Çıkan onay kutusunda <strong>Yükle / Ekle</strong> düğmesine basın; uygulama telefonunuza yerleşir.</p></div></div>' +
+              '</div>'
+            )) +
+            '<button type="button" class="btn btn-accent btn-block" style="margin-top:8px;" onclick="App.markSetupStepDone(1, true)">Ana Ekrana Ekledim · 2. Adıma Geç →</button>';
+        } else {
+          // Animated 3-stage iPhone Safari walkthrough
+          const notSafariWarn = (os === 'ios' && !Utils.isIosSafari())
+            ? '<div class="inapp-warning-box" style="margin-bottom:10px;">' + Utils.icon('warning', 'ico-sm') + '<div><strong>iPhone İpucu:</strong> Ana ekrana eklemek için bu linki <strong>Safari</strong> tarayıcısında açın.</div></div>'
+            : '';
+
+          let screenMockup = '';
+          if (iosStep === 1) {
+            screenMockup =
+              '<div class="ios-mock-screen">' +
+              '  <div class="ios-mock-topbar"><span>9:41</span><span>Safari · aydincisitesi</span></div>' +
+              '  <div class="ios-mock-content">' +
+              '    <div class="ios-mock-card">' + logoSmall + '<div><strong>' + Utils.escapeHtml(siteName) + '</strong><span>Şeffaf Apartman Portalı</span></div></div>' +
+              '    <div class="ios-mock-lines"><i></i><i style="width:68%;"></i></div>' +
+              '    <div class="ios-callout-pill">Alttaki <strong>Paylaş (↑)</strong> simgesine dokunun</div>' +
+              '  </div>' +
+              '  <div class="ios-safari-bar">' +
+              '    <span>‹</span><span>›</span>' +
+              '    <span class="ios-pulse-target">' + BRAND_SVGS.shareIos + '<em class="ios-tap-ring"></em></span>' +
+              '    <span>📖</span><span>❐</span>' +
+              '  </div>' +
+              '</div>';
+          } else if (iosStep === 2) {
+            screenMockup =
+              '<div class="ios-mock-screen">' +
+              '  <div class="ios-mock-topbar"><span>9:41</span><span>Paylaşım Menüsü</span></div>' +
+              '  <div class="ios-share-sheet">' +
+              '    <div class="ios-sheet-head">' + logoSmall + '<div><strong>' + Utils.escapeHtml(siteName) + '</strong><span>Paylaşım seçenekleri</span></div></div>' +
+              '    <div class="ios-sheet-row muted"><span>Kopyala</span><span>❐</span></div>' +
+              '    <div class="ios-sheet-row muted"><span>Yer İşareti Ekle</span><span>☆</span></div>' +
+              '    <div class="ios-sheet-row ios-sheet-highlight"><strong>Ana Ekrana Ekle</strong><span class="ios-plus-box">+<em class="ios-tap-ring"></em></span></div>' +
+              '  </div>' +
+              '</div>';
+          } else {
+            screenMockup =
+              '<div class="ios-mock-screen">' +
+              '  <div class="ios-mock-topbar"><span>9:41</span><span>Son Adım</span></div>' +
+              '  <div class="ios-confirm-sheet">' +
+              '    <div class="ios-confirm-bar"><span class="muted">Vazgeç</span><strong>Ana Ekrana Ekle</strong><span class="ios-add-btn ios-pulse-target">Ekle<em class="ios-tap-ring"></em></span></div>' +
+              '    <div class="ios-confirm-card">' + logoSmall + '<div><strong>' + Utils.escapeHtml(siteName) + '</strong><span>Ana ekranınızda simge olarak yer alır</span></div></div>' +
+              '    <div class="ios-callout-pill" style="margin-top:12px;">Sağ üstteki mavi <strong>"Ekle"</strong> yazısına dokunun!</div>' +
+              '  </div>' +
+              '</div>';
+          }
+
+          const stepCaptions = [
+            'Safari\'nin alt çubuğundaki Paylaş (↑) simgesine dokunun.',
+            'Açılan menüde hafifçe aşağı kaydırıp "Ana Ekrana Ekle (+)" seçeneğine basın.',
+            'Sağ üstteki mavi "Ekle" düğmesine dokunun; simge ana ekranınıza yerleşir.'
+          ];
+
+          deviceArea =
+            osSwitcher +
+            notSafariWarn +
+            '<div class="ios-walkthrough-wrap">' +
+            '  <div class="ios-phone-frame">' + screenMockup + '</div>' +
+            '  <div class="ios-step-tabs">' +
+            '    <button type="button" class="ios-step-btn ' + (iosStep === 1 ? 'active' : '') + '" onclick="App.setIosGuideStep(1)">1. Paylaş (↑)</button>' +
+            '    <button type="button" class="ios-step-btn ' + (iosStep === 2 ? 'active' : '') + '" onclick="App.setIosGuideStep(2)">2. Ana Ekrana Ekle</button>' +
+            '    <button type="button" class="ios-step-btn ' + (iosStep === 3 ? 'active' : '') + '" onclick="App.setIosGuideStep(3)">3. Ekle\'ye Bas</button>' +
+            '  </div>' +
+            '  <div class="ios-step-caption" style="margin-bottom:12px;"><strong>Adım ' + iosStep + '/3:</strong> ' + stepCaptions[iosStep - 1] + '</div>' +
+            '  <button type="button" class="btn btn-accent btn-block" onclick="App.markSetupStepDone(1, true)">Ana Ekrana Ekledim · 2. Adıma Geç →</button>' +
+            '</div>';
+        }
+      }
+
+      stepBody =
+        '<div class="wiz-panel">' +
+        '  <div class="wiz-panel-head"><strong>1. Adım — Uygulamayı Telefon Ana Ekranına Ekleyin</strong><p class="muted small-txt">Uygulamayı link aramadan tek dokunuşla açmak için telefonunuzun ana ekranına ekleyin:</p></div>' +
+        deviceArea +
+        '</div>';
+    }
+
+    // ===== STEP 2: NTFY BİLDİRİM MODÜLÜNÜ İNDİR =====
+    else if (activeStep === 2) {
+      const androidCls = 'store-card' + (os === 'android' ? ' store-recommended' : '');
+      const iosCls = 'store-card' + (os === 'ios' ? ' store-recommended' : '');
+      stepBody =
+        '<div class="wiz-panel">' +
+        '  <div class="wiz-panel-head"><strong>2. Adım — Ücretsiz Bildirim Uygulamasını İndirin (ntfy)</strong><p class="muted small-txt">Yeni fatura, aidat son ödeme günü, su/elektrik kesintisi ve acil duyuruların cebinize anında düşmesi için ücretsiz ve reklamsız <strong>ntfy</strong> uygulamasını indirin. Üyelik veya şifre istemez; indirdikten sonra bu sayfaya geri dönün.</p></div>' +
+        '  <div class="store-grid" style="margin-bottom:14px;">' +
+        '    <a class="' + androidCls + '" target="_blank" rel="noopener" href="https://play.google.com/store/apps/details?id=io.heckel.ntfy" onclick="App.markSetupStepDone(2, false)">' +
+        '      <span class="store-ico store-ico-android">' + BRAND_SVGS.android + '</span>' +
+        '      <div class="store-text">' +
+        (os === 'android' ? '<span class="store-rec-pill">Sizin Cihazınız</span>' : '') +
+        '        <strong>Android İndir</strong><span>Google Play Store</span>' +
+        '      </div>' +
+        '    </a>' +
+        '    <a class="' + iosCls + '" target="_blank" rel="noopener" href="https://apps.apple.com/app/ntfy/id1625396347" onclick="App.markSetupStepDone(2, false)">' +
+        '      <span class="store-ico store-ico-ios">' + BRAND_SVGS.apple + '</span>' +
+        '      <div class="store-text">' +
+        (os === 'ios' ? '<span class="store-rec-pill">Sizin Cihazınız</span>' : '') +
+        '        <strong>iPhone (iOS) İndir</strong><span>Apple App Store</span>' +
+        '      </div>' +
+        '    </a>' +
+        '  </div>' +
+        '  <div class="wiz-nav-row">' +
+        '    <button type="button" class="btn btn-outline btn-sm" onclick="App.setSetupStep(1)">← 1. Adım</button>' +
+        '    <button type="button" class="btn btn-primary" style="flex:1;" onclick="App.markSetupStepDone(2, true)">İndirdim / Zaten Yüklü · 3. Adıma Geç →</button>' +
+        '  </div>' +
+        '</div>';
+    }
+
+    // ===== STEP 3: BİNA KANALINI BAĞLA & KURULUMU TAMAMLA =====
+    else {
+      stepBody =
+        '<div class="wiz-panel">' +
+        '  <div class="wiz-panel-head"><strong>3. Adım — Bina Bildirim Kanalını Bağlayın ve Bitirin</strong><p class="muted small-txt">Aşağıdaki düğmeye dokunduğunuzda <strong>ntfy</strong> uygulaması otomatik açılır ve <strong>' + Utils.escapeHtml(siteName) + '</strong> kanalı hiçbir şey yazmadan eklenir. Açılan ilk pencerede <strong>"Bildirimlere İzin Ver"</strong> seçeneğini onaylayın.</p></div>' +
+        '  <button type="button" class="btn btn-primary btn-lg btn-block" onclick="App.finishNtfyAndSubscribe(\'' + Utils.escapeJsAttr(deepLink) + '\')">Kurulumu Tamamla ve Bildirimleri Bağla</button>' +
+        '  <div class="onboard-fallback-row" style="margin-top:12px;">' +
+        '    <span class="muted small-txt">Otomatik açılmazsa kanal kodu: <code>' + Utils.escapeHtml(topic) + '</code></span>' +
+        '    <button type="button" class="btn-text-link small-txt" onclick="Utils.copyText(\'' + Utils.escapeJsAttr(topic) + '\', \'Bina Kanal Kodu\')">Kodu Kopyala</button>' +
+        '  </div>' +
+        '  <div class="wiz-nav-row" style="margin-top:14px;">' +
+        '    <button type="button" class="btn btn-outline btn-sm" onclick="App.setSetupStep(2)">← 2. Adım</button>' +
+        '    <button type="button" class="btn btn-outline btn-sm" onclick="App.completeNtfyOnboarding()">Zaten Bağladım, Kapat</button>' +
+        '  </div>' +
         '</div>';
     }
 
     return (
-      '<div class="onboard-head">' +
-      '  <div class="onboard-icon">' + Utils.icon('bell') + '</div>' +
+      '<div class="onboard-hero">' +
+      '  <div class="onboard-logo-wrap">' + Themes.getLogoHtml(cfg.logo_kodu, cfg.tema_kodu, cfg.ozel_logo_url, 46) + '</div>' +
       '  <div>' +
-      '    <h3>' + Utils.escapeHtml(cfg.site_adi || 'Aydıncı Sitesi') + ' — Bildirim Aktivasyonu</h3>' +
-      '    <p class="muted small-txt">Uygulamamız ücretsiz ve reklamsız bildirim modülü (<strong>ntfy</strong>) ile çalışır. Son ödeme günü hatırlatmaları, yeni bina faturaları, su/elektrik kesintileri ve acil duyuruların cebinize ulaşması için <strong>2 kısa adımı tamamlayın</strong>:</p>' +
+      '    <span class="onboard-eyebrow">3 Adımlı Hızlı Kurulum Rehberi · ' + pr.doneCount + '/3 Tamamlandı</span>' +
+      '    <h3>' + Utils.escapeHtml(siteName) + ' Kurulum Rehberi</h3>' +
+      '    <p class="muted small-txt">Uygulamayı sorunsuz kullanmak için sırayla ana ekran kurulumunu ve ücretsiz bildirim bağlantısını tamamlayın.</p>' +
       '  </div>' +
       '</div>' +
-
-      '<div class="onboard-steps">' +
-      '  <div class="onboard-step">' +
-      '    <span class="step-badge">1</span>' +
-      '    <div style="flex:1;">' +
-      '      <strong>Ücretsiz Bildirim Modülünü İndirin (ntfy)</strong>' +
-      '      <p class="muted small-txt" style="margin:3px 0 8px;">Üyelik, şifre veya telefon numarası istemez. Daha önce indirdiyseniz doğrudan 2. adıma geçin.</p>' +
-      storeBtn +
-      '    </div>' +
-      '  </div>' +
-
-      '  <div class="onboard-step">' +
-      '    <span class="step-badge">2</span>' +
-      '    <div style="flex:1;">' +
-      '      <strong>Bina Bildirim Kanalını Tek Dokunuşla Bağlayın</strong>' +
-      '      <p class="muted small-txt" style="margin:3px 0 8px;">Aşağıdaki düğmeye bastığınızda bildirim uygulaması otomatik açılır ve bina kanalımız hiçbir şey yazmadan tanımlanır:</p>' +
-      '      <a class="btn btn-accent btn-block" href="' + Utils.escapeHtml(deepLink) + '" onclick="App.markNtfyStep(2)">Bina Bildirim Kanalını Otomatik Bağla</a>' +
-      '      <div class="muted small-txt" style="margin-top:6px;">Kanal Kodu: <code>' + Utils.escapeHtml(topic) + '</code> <button type="button" class="btn-text-link" style="margin-left:6px;" onclick="Utils.copyText(\'' + Utils.escapeHtml(topic) + '\', \'Kanal Kodu\')">Kopyala</button></div>' +
-      '    </div>' +
-      '  </div>' +
-      '</div>' +
-
-      '<div class="onboard-actions">' +
-      '  <button class="btn btn-primary btn-lg btn-block" onclick="App.completeNtfyOnboarding()">Kurulumu Tamamladım, Uygulamaya Geç</button>' +
-      '  <button type="button" class="onboard-skip-link" onclick="App.skipNtfyOnboarding()">Bu cihazda bildirim kuramıyorum, şimdilik geç</button>' +
+      (inApp ? (
+        '<div class="inapp-warning-box">' +
+        Utils.icon('warning', 'ico-sm') +
+        '  <div><strong>WhatsApp İçi Tarayıcı Algılandı:</strong> Kurulumun kalıcı olması için sağ üst veya alttaki menüden <strong>"Safari\'de Aç"</strong> veya <strong>"Chrome\'da Aç"</strong> deyin.</div>' +
+        '</div>'
+      ) : '') +
+      stepperHtml +
+      stepBody +
+      '<div class="onboard-actions" style="margin-top:14px;">' +
+      (pr.allDone
+        ? '<button type="button" class="btn btn-outline btn-sm" onclick="App.closeSetupGuide()">Rehberi Kapat</button>'
+        : '<button type="button" class="onboard-skip-link" onclick="App.skipNtfyOnboarding()">Şimdilik atla (sonraki girişte tekrar hatırlatılır)</button>') +
       '</div>'
     );
   }
 
-  return { getBoardMeta, formatBoardWhatsApp, collectCalendarEvents, renderCalendarTab, renderMandatoryNtfyModal, buildNotificationItems, renderNotifySetupContent, renderBackBar, renderOverview, renderExpenses, renderPaymentMatrix, renderBoard, renderPlansAndPolls, renderDirectory };
+  function renderInstallGuideModal(pub) {
+    const cfg = (pub && pub.settings) || {};
+    const siteName = cfg.site_adi || 'Aydıncı Sitesi';
+    const guideOs = App.state.installGuideOs || (Utils.detectOS() === 'android' ? 'android' : 'ios');
+    const step = Number(App.state.iosGuideStep || 1);
+    const hasNativePrompt = Boolean(App.state.deferredInstallPrompt);
+    const logoSmall = Themes.getLogoHtml(cfg.logo_kodu, cfg.tema_kodu, cfg.ozel_logo_url, 36);
+
+    const osSwitcher =
+      '<div class="chip-group" style="margin-bottom:16px;justify-content:center;">' +
+      '  <button type="button" class="chip ' + (guideOs === 'ios' ? 'active' : '') + '" onclick="App.setInstallGuideOs(\'ios\')">iPhone / iPad (iOS)</button>' +
+      '  <button type="button" class="chip ' + (guideOs === 'android' ? 'active' : '') + '" onclick="App.setInstallGuideOs(\'android\')">Android Telefon</button>' +
+      '</div>';
+
+    if (guideOs === 'android') {
+      return (
+        osSwitcher +
+        (hasNativePrompt ? (
+          '<div class="install-native-box">' +
+          '  <div class="store-ico store-ico-android" style="margin:0 auto 10px;">' + BRAND_SVGS.android + '</div>' +
+          '  <h4>Android Tek Dokunuşla Otomatik Kurulum Hazır!</h4>' +
+          '  <p class="muted small-txt" style="margin:6px 0 14px;">Aşağıdaki düğmeye bastığınızda telefonunuzun kendi "Yükle" penceresi açılır ve <strong>' + Utils.escapeHtml(siteName) + '</strong> ana ekranınıza gerçek bir uygulama gibi yerleşir.</p>' +
+          '  <button type="button" class="btn btn-primary btn-lg btn-block" onclick="App.triggerAndroidInstall()">Ana Ekrana Otomatik Ekle</button>' +
+          '</div>'
+        ) : (
+          '<div class="ios-walkthrough-wrap">' +
+          '  <p class="muted small-txt" style="text-align:center;margin-bottom:12px;">Tarayıcınız otomatik yükleme penceresi göstermediyse <strong>Chrome</strong> üzerinden 2 saniyede ekleyebilirsiniz:</p>' +
+          '  <div class="onboard-steps" style="margin-bottom:0;">' +
+          '    <div class="onboard-step"><span class="step-badge">1</span><div><strong>Sağ Üstteki Üç Noktaya (⋮) Dokunun</strong><p class="muted small-txt">Chrome tarayıcısının sağ üst köşesindeki <strong>⋮</strong> menü simgesine basın.</p></div></div>' +
+          '    <div class="onboard-step"><span class="step-badge">2</span><div><strong>"Ana ekrana ekle" veya "Uygulamayı yükle" Seçin</strong><p class="muted small-txt">Açılan listeden <strong>Uygulamayı yükle / Ana ekrana ekle</strong> satırına dokunup <strong>Yükle</strong> deyin.</p></div></div>' +
+          '  </div>' +
+          '</div>'
+        ))
+      );
+    }
+
+    const notSafariWarn = (Utils.detectOS() === 'ios' && !Utils.isIosSafari())
+      ? '<div class="inapp-warning-box" style="margin-bottom:12px;">' + Utils.icon('warning', 'ico-sm') + '<div><strong>Önemli:</strong> iPhone\'da ana ekrana eklemek için bu sayfayı önce <strong>Safari</strong> tarayıcısında açın.</div></div>'
+      : '';
+
+    let screenMockup = '';
+    if (step === 1) {
+      screenMockup =
+        '<div class="ios-mock-screen">' +
+        '  <div class="ios-mock-topbar"><span>9:41</span><span>Safari · aydincisitesi</span></div>' +
+        '  <div class="ios-mock-content">' +
+        '    <div class="ios-mock-card">' + logoSmall + '<div><strong>' + Utils.escapeHtml(siteName) + '</strong><span>Şeffaf Apartman Portalı</span></div></div>' +
+        '    <div class="ios-mock-lines"><i></i><i style="width:70%;"></i></div>' +
+        '    <div class="ios-callout-pill">Alttaki <strong>Paylaş (↑)</strong> simgesine dokunun</div>' +
+        '  </div>' +
+        '  <div class="ios-safari-bar">' +
+        '    <span>‹</span><span>›</span>' +
+        '    <span class="ios-pulse-target">' + BRAND_SVGS.shareIos + '<em class="ios-tap-ring"></em></span>' +
+        '    <span>📖</span><span>❐</span>' +
+        '  </div>' +
+        '</div>';
+    } else if (step === 2) {
+      screenMockup =
+        '<div class="ios-mock-screen">' +
+        '  <div class="ios-mock-topbar"><span>9:41</span><span>Paylaşım Menüsü</span></div>' +
+        '  <div class="ios-share-sheet">' +
+        '    <div class="ios-sheet-head">' + logoSmall + '<div><strong>' + Utils.escapeHtml(siteName) + '</strong><span>Paylaşım seçenekleri</span></div></div>' +
+        '    <div class="ios-sheet-row muted"><span>Kopyala</span><span>❐</span></div>' +
+        '    <div class="ios-sheet-row muted"><span>Yer İşareti Ekle</span><span>☆</span></div>' +
+        '    <div class="ios-sheet-row ios-sheet-highlight"><strong>Ana Ekrana Ekle</strong><span class="ios-plus-box">+<em class="ios-tap-ring"></em></span></div>' +
+        '  </div>' +
+        '</div>';
+    } else {
+      screenMockup =
+        '<div class="ios-mock-screen">' +
+        '  <div class="ios-mock-topbar"><span>9:41</span><span>Son Adım</span></div>' +
+        '  <div class="ios-confirm-sheet">' +
+        '    <div class="ios-confirm-bar"><span class="muted">Vazgeç</span><strong>Ana Ekrana Ekle</strong><span class="ios-add-btn ios-pulse-target">Ekle<em class="ios-tap-ring"></em></span></div>' +
+        '    <div class="ios-confirm-card">' + logoSmall + '<div><strong>' + Utils.escapeHtml(siteName) + '</strong><span>Ana ekranınızda simge olarak yer alır</span></div></div>' +
+        '    <div class="ios-callout-pill" style="margin-top:14px;">Sağ üstteki mavi <strong>"Ekle"</strong> yazısına dokunun — Hazır!</div>' +
+        '  </div>' +
+        '</div>';
+    }
+
+    const stepLabels = [
+      'Safari\'nin alt çubuğundaki Paylaş (↑) simgesine dokunun.',
+      'Açılan menüyü hafifçe yukarı kaydırıp "Ana Ekrana Ekle (+)" seçeneğine basın.',
+      'Sağ üstteki mavi "Ekle" düğmesine dokunun; uygulama simgesi ana ekranınıza yerleşir.'
+    ];
+
+    return (
+      osSwitcher +
+      notSafariWarn +
+      '<div class="ios-walkthrough-wrap">' +
+      '  <div class="ios-phone-frame">' + screenMockup + '</div>' +
+      '  <div class="ios-step-tabs">' +
+      '    <button type="button" class="ios-step-btn ' + (step === 1 ? 'active' : '') + '" onclick="App.setIosGuideStep(1)">1. Paylaş (↑)</button>' +
+      '    <button type="button" class="ios-step-btn ' + (step === 2 ? 'active' : '') + '" onclick="App.setIosGuideStep(2)">2. Ana Ekrana Ekle</button>' +
+      '    <button type="button" class="ios-step-btn ' + (step === 3 ? 'active' : '') + '" onclick="App.setIosGuideStep(3)">3. Ekle\'ye Bas</button>' +
+      '  </div>' +
+      '  <div class="ios-step-caption"><strong>Adım ' + step + ' / 3:</strong> ' + stepLabels[step - 1] + '</div>' +
+      '</div>'
+    );
+  }
+
+  return { getBoardMeta, formatBoardWhatsApp, collectCalendarEvents, renderCalendarTab, renderMandatoryNtfyModal, renderInstallGuideModal, buildNotificationItems, renderNotifySetupContent, renderBackBar, renderOverview, renderExpenses, renderPaymentMatrix, renderBoard, renderPlansAndPolls, renderDirectory };
 })();

@@ -50,9 +50,14 @@ window.UiResident = (function () {
     const bankDesc = 'Daire ' + d.daire_no + ' - ' + Utils.formatPeriod(activePeriod) + ' Aidat ve Isinma';
 
     const ledgerRows = (res.ledger || []).map(function (l) {
+      const kalemHtml = (l.kalemler && l.kalemler.length)
+        ? ('<div class="muted small-txt" style="margin-top:3px;">' + l.kalemler.map(function (k) {
+            return Utils.escapeHtml(k.kalem_turu) + ': <strong>' + Utils.formatTL(k.daire_basi_tutar) + '</strong>' + (k.aciklama ? ' (' + Utils.escapeHtml(k.aciklama) + ')' : '');
+          }).join(' · ') + '</div>')
+        : (l.demirbas_aciklama ? '<div class="muted small-txt">' + Utils.escapeHtml(l.demirbas_aciklama) + '</div>' : '');
       return (
         '<tr>' +
-        '  <td><strong>' + Utils.formatPeriod(l.donem) + '</strong>' + (l.demirbas_aciklama ? '<div class="muted small-txt">' + Utils.escapeHtml(l.demirbas_aciklama) + '</div>' : '') + '</td>' +
+        '  <td><strong>' + Utils.formatPeriod(l.donem) + '</strong>' + kalemHtml + '</td>' +
         '  <td class="text-right">' + Utils.formatTL(l.aidat) + '</td>' +
         '  <td class="text-right">' + Utils.formatTL(l.isinma) + '</td>' +
         '  <td class="text-right">' + Utils.formatTL(l.demirbas) + '</td>' +
@@ -223,7 +228,7 @@ window.UiResident = (function () {
 
       '<div class="card table-card desktop-only-table">' +
       '  <div class="card-header"><h3>Ay Ay Daire Hesap Dökümü</h3></div>' +
-      '  <div class="table-wrap"><table class="data-table"><thead><tr><th>Dönem</th><th class="text-right">Aidat</th><th class="text-right">Isınma</th><th class="text-right">Ek Gider</th><th class="text-right">Ödenen</th><th class="text-right">Kalan</th></tr></thead><tbody>' +
+      '  <div class="table-wrap"><table class="data-table"><thead><tr><th>Dönem & Kalemler</th><th class="text-right">Aidat</th><th class="text-right">Faturalar</th><th class="text-right">Demirbaş</th><th class="text-right">Ödenen</th><th class="text-right">Kalan</th></tr></thead><tbody>' +
       (ledgerRows || '<tr><td colspan="6" class="text-center muted">Henüz aylık kayıt bulunmuyor.</td></tr>') +
       '  </tbody></table></div>' +
       '</div>' +
@@ -235,9 +240,9 @@ window.UiResident = (function () {
           '  <div class="m-card-top"><strong>' + Utils.formatPeriod(l.donem) + '</strong>' +
           (l.kalan > 0 ? '<span class="badge badge-danger">Kalan: ' + Utils.formatTL(l.kalan) + '</span>' : '<span class="badge badge-success">Ödendi</span>') + '</div>' +
           '  <div class="m-card-nums">' +
-          '    <span>Aidat: ' + Utils.formatTL(l.aidat) + '</span>' +
-          '    <span>Isınma: ' + Utils.formatTL(l.isinma) + '</span>' +
-          (l.demirbas > 0 ? '<span>Ek: ' + Utils.formatTL(l.demirbas) + '</span>' : '') +
+          ((l.kalemler && l.kalemler.length)
+            ? l.kalemler.map(function (k) { return '<span>' + Utils.escapeHtml(k.kalem_turu) + ': ' + Utils.formatTL(k.daire_basi_tutar) + '</span>'; }).join('')
+            : ('<span>Aidat: ' + Utils.formatTL(l.aidat) + '</span><span>Faturalar: ' + Utils.formatTL(l.isinma) + '</span>' + (l.demirbas > 0 ? '<span>Demirbaş: ' + Utils.formatTL(l.demirbas) + '</span>' : ''))) +
           '    <span>Ödenen: <strong class="text-success">' + Utils.formatTL(l.odenen) + '</strong></span>' +
           '  </div>' +
           '</div>'
@@ -259,7 +264,7 @@ window.UiResident = (function () {
       '        <div class="form-group"><label>Tarih</label><input name="odeme_tarihi" type="date" class="input-text" value="' + Utils.todayStr() + '"></div>' +
       '      </div>' +
       '      <div class="form-group"><label>Açıklama (Opsiyonel)</label><input name="aciklama" type="text" class="input-text" placeholder="Örn: Bankadan gönderildi"></div>' +
-      '      <div class="form-group"><label>Dekont Fotoğrafı (Opsiyonel)</label><input name="foto" type="file" accept="image/*" class="input-file"></div>' +
+      '      <div class="form-group"><label>Dekont / Makbuz (PDF, JPG, PNG — Opsiyonel)</label><input name="foto" type="file" accept=".pdf,application/pdf,image/jpeg,image/png,image/webp,image/*" class="input-file"></div>' +
       '      <button type="submit" class="btn btn-primary btn-block">Ödeme Bildirimini Gönder</button>' +
       '    </form>' +
       '  </div>' +
@@ -271,7 +276,7 @@ window.UiResident = (function () {
       '      <div class="form-group"><label>Kategori</label><select name="kategori" class="input-select"><option>Ortak Alan / Aydınlatma</option><option>Asansör</option><option>Isınma / Kazan</option><option>Temizlik</option><option>Su / Tesisat</option><option>Öneri / Şikayet</option></select></div>' +
       '      <div class="form-group"><label>Konu Başlığı</label><input name="baslik" type="text" class="input-text" placeholder="Örn: 5. kat merdiven lambası yanmıyor" required></div>' +
       '      <div class="form-group"><label>Açıklama</label><textarea name="aciklama" rows="3" class="input-text" placeholder="Detaylı bilgi..."></textarea></div>' +
-      '      <div class="form-group"><label>Fotoğraf (Opsiyonel)</label><input name="foto" type="file" accept="image/*" class="input-file"></div>' +
+      '      <div class="form-group"><label>Fotoğraf veya Belge (JPG, PNG, PDF — Opsiyonel)</label><input name="foto" type="file" accept=".pdf,application/pdf,image/jpeg,image/png,image/webp,image/*" class="input-file"></div>' +
       '      <button type="submit" class="btn btn-accent btn-block">Bildirimi Gönder</button>' +
       '    </form>' +
       '  </div>' +

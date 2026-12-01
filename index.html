@@ -27,6 +27,10 @@
         </div>
       </button>
       <div class="header-actions">
+        <button id="header-guide-btn" class="btn btn-guide-pill btn-sm" onclick="App.openSetupGuide()" title="Uygulama ve Bildirim Kurulum Rehberi">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          <span id="header-guide-label">Kurulum Rehberi</span>
+        </button>
         <button class="btn btn-ghost btn-sm btn-bell" onclick="App.openNotificationsModal()" title="Bildirimler">
           <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 006 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 01-3.46 0"/></svg>
           <span id="notif-bell-badge" class="bell-badge hidden">0</span>
@@ -51,6 +55,19 @@
     </div>
   </nav>
 
+  <!-- Kurulum Atlandığında Sabit Kalan Kırmızı Üçgen Uyarı Bandı -->
+  <div id="ntfy-skipped-banner" class="skipped-warning-bar hidden" role="alert">
+    <div class="skipped-warning-inner">
+      <div class="skipped-warning-left">
+        <span class="skipped-tri-icon" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+        </span>
+        <span><strong>Kurulum Eksik:</strong> Lütfen uygulama (Ana Ekrana Ekle) ve bildirim yükleme adımlarını tamamlayarak uygulamayı sorunsuz kullanın.</span>
+      </div>
+      <button type="button" class="btn-skipped-cta" onclick="App.openSetupGuide()">Kurulum Rehberini Aç</button>
+    </div>
+  </div>
+
   <main class="container">
     <div id="demo-mode-banner" class="banner-subtle hidden">
       <span><strong>Önizleme Modu:</strong> Şu an cihazınızdaki örnek verilerle test ediyorsunuz. Canlıya geçmek için <code>js/config.js</code> içine Apps Script adresinizi ekleyin.</span>
@@ -63,8 +80,11 @@
     </div>
 
     <div id="ios-install-banner" class="banner-subtle hidden">
-      <span><strong>iPhone Ana Ekrana Ekleme:</strong> Alttaki <strong>Paylaş</strong> simgesine basıp <strong>"Ana Ekrana Ekle"</strong> seçeneğine dokunun.</span>
-      <button class="btn btn-outline btn-xs" onclick="App.dismissIosBanner()">Tamam</button>
+      <span><strong>iPhone Ana Ekrana Ekleme:</strong> Uygulamayı ana ekranınıza 3 adımda simge olarak ekleyin.</span>
+      <div class="btn-group">
+        <button class="btn btn-primary btn-xs" onclick="App.openInstallGuideModal('ios')">Görsel Rehberi Aç</button>
+        <button class="btn btn-outline btn-xs" onclick="App.dismissIosBanner()">Kapat</button>
+      </div>
     </div>
 
     <div id="app-root"></div>
@@ -176,6 +196,18 @@
     </div>
   </div>
 
+
+  <!-- Ana Ekrana Ekleme (Android Otomatik + iOS Görsel Rehber) Modalı -->
+  <div id="install-guide-modal" class="modal-backdrop" onclick="if(event.target===this) App.closeInstallGuideModal()">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3>Uygulamayı Ana Ekrana Ekle</h3>
+        <button class="btn-icon" onclick="App.closeInstallGuideModal()">✕</button>
+      </div>
+      <div class="modal-body" id="install-guide-body"></div>
+    </div>
+  </div>
+
   <!-- Bildirim Çanı Penceresi -->
   <div id="notif-drawer-modal" class="modal-backdrop" onclick="if(event.target===this) App.closeNotificationsModal()">
     <div class="modal-card">
@@ -186,7 +218,10 @@
       <div class="modal-body">
         <div id="notif-drawer-body" class="flat-feed"></div>
         <hr class="sep">
-        <button class="btn btn-outline btn-sm btn-block" onclick="App.closeNotificationsModal();App.openNotifySetupModal()">Canlı Takvim & Anlık Bildirim (ntfy) Kur</button>
+        <div class="stack-btns">
+          <button class="btn btn-primary btn-sm btn-block" onclick="App.closeNotificationsModal();App.openSetupGuide(1)">3 Adımlı Kurulum Rehberini Aç (Uygulama + ntfy)</button>
+          <button class="btn btn-outline btn-sm btn-block" onclick="App.closeNotificationsModal();App.openNotifySetupModal()">İsteğe Bağlı: Bina Takvimine Abone Ol</button>
+        </div>
       </div>
     </div>
   </div>

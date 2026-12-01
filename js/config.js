@@ -9,7 +9,7 @@
  */
 window.APP_CONFIG = {
   SITE_NAME: 'Aydıncı Sitesi',
-  VERSION: '6.3.0',
+  VERSION: '8.1.1',
 
   // Canlıya geçerken Google Apps Script Web App URL'nizi buraya yapıştırın:
   API_URL: 'https://script.google.com/macros/s/AKfycbyAfhpruzlAvj4yUApIZuSFpSFHZrWD72CJCY_JD1WRuquNREczvmXw_5s1O3-9fOeR/exec',
